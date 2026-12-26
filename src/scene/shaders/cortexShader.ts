@@ -163,6 +163,15 @@ vec3 toLinear(vec3 srgb) {
   return pow(max(srgb, vec3(0.0)), vec3(2.2));
 }
 
+// Physical thin-film interference cosine spectrum (icy cyan -> pearl lavender -> champagne rose-gold)
+vec3 thinFilm(float phase) {
+  vec3 a = vec3(0.55, 0.54, 0.62);
+  vec3 b = vec3(0.38, 0.30, 0.34);
+  vec3 c = vec3(1.00, 0.94, 0.86);
+  vec3 d = vec3(0.02, 0.18, 0.42);
+  return toLinear(clamp(a + b * cos(6.2831853 * (c * phase + d)), 0.0, 1.0));
+}
+
 // Lookup arrays safely via constant-bound loop (WebGL1/2 universal)
 void sampleRegionProps(
   int idx,
@@ -280,8 +289,18 @@ void main() {
   vec3 Hkey = normalize(keyDir + V);
   vec3 Hrim = normalize(rimDir + V);
   float specBroad = pow(max(dot(N, Hkey), 0.0), 24.0);
-  float specSharp = pow(max(dot(N, Hkey), 0.0), 96.0);
-  float specRim = pow(max(dot(N, Hrim), 0.0), 48.0);
+  float specSharp = pow(max(dot(N, Hkey), 0.0), 140.0);
+  float specRim = pow(max(dot(N, Hrim), 0.0), 56.0);
+
+  // Subtle anisotropic micro-etched tangent for Greg Dunn gold-leaf sheen (Mode 4)
+  vec3 etchAxis = normalize(vec3(0.18, 1.0, 0.14) + vec3(micro - 0.5) * 0.45);
+  vec3 anisoT = normalize(cross(N, etchAxis) + vec3(1e-5));
+  float tdh = dot(anisoT, Hkey);
+  float anisoSin = sqrt(max(1.0 - tdh * tdh, 0.0));
+  float anisoGold = pow(anisoSin, 18.0) * 0.62 + pow(anisoSin, 96.0) * 1.15;
+
+  // Fine synaptic filigree pattern softly breathing along gyral crests
+  float filigree = smoothstep(0.56, 0.72, sin(vLocalPos.x * 11.0 + micro * 5.2) * cos(vLocalPos.z * 11.5 - micro * 4.8));
 
   // Traveling subtle neural wave across cortical surface
   float waveAxis = dot(vLocalPos, normalize(vec3(0.35, 0.65, 0.88))) * 1.45;
@@ -296,124 +315,167 @@ void main() {
   int mode = int(floor(uRenderMode + 0.5));
 
   if (mode == 0) {
-    // === MODE 0: BIOLUMINESCENT GLASS ATLAS (DEEP OBSIDIAN CONTRAST) ===
-    vec3 crownCol = toLinear(vec3(0.42, 0.45, 0.66));
-    vec3 roseTint = toLinear(vec3(0.64, 0.36, 0.54));
-    vec3 sulcDeep = toLinear(vec3(0.028, 0.022, 0.095));
-    vec3 sulcMid  = toLinear(vec3(0.11, 0.09, 0.27));
+    // === MODE 0: IRIDESCENT SMOKED CRYSTAL (MOONSTONE & OBSIDIAN) ===
+    vec3 crownBase = toLinear(vec3(0.28, 0.31, 0.50));
+    vec3 roseSapph = toLinear(vec3(0.56, 0.30, 0.52));
+    vec3 sulcDeep  = toLinear(vec3(0.015, 0.014, 0.055));
+    vec3 sulcMid   = toLinear(vec3(0.068, 0.060, 0.19));
 
-    // Gently whisper subtle regional nuance into crowns without washing them chalky
-    crownCol = mix(crownCol, mix(roseTint, rColor, 0.28), 0.28 + micro * 0.14);
-    vec3 base = mix(crownCol, sulcMid, smoothstep(0.20, 0.68, sulc));
-    base = mix(base, sulcDeep, smoothstep(0.54, 0.92, sulc));
-    base *= mix(1.0, 0.52, curvCrease * (1.0 - vInflatedMix * 0.4));
+    // Physical thin-film interference shifting across cyan, lavender & champagne rose-gold
+    vec3 film = thinFilm(ndv * 0.78 + curv * 0.28 + micro * 0.22);
+    vec3 crownCol = mix(crownBase, mix(roseSapph, film, 0.52), 0.44 + (1.0 - sulc) * 0.18);
+    crownCol = mix(crownCol, rColor, 0.12);
 
-    // Sculpted 3-point lighting with deep velvety crevice contrast
-    vec3 keyCol = toLinear(vec3(0.92, 0.94, 1.00));
-    vec3 fillCol = toLinear(vec3(0.20, 0.42, 0.80));
-    vec3 sssCol = toLinear(vec3(0.82, 0.34, 0.58));
+    vec3 base = mix(crownCol, sulcMid, smoothstep(0.18, 0.64, sulc));
+    base = mix(base, sulcDeep, smoothstep(0.52, 0.90, sulc));
+    base *= mix(1.0, 0.46, curvCrease * (1.0 - vInflatedMix * 0.4));
 
-    color = base * (0.12 + wrapKey * 0.68 * keyCol + fillDiff * 0.24 * fillCol) * mix(0.42, 1.0, sulcAO);
-    // Warm subsurface translucency wrapping crowns
-    color += sssCol * (backSSS * 0.28 + wrapKey * 0.08 * (1.0 - sulc)) * (1.0 - 0.65 * sulc);
-    // Crisp electric cyan-violet Fresnel blown-glass rim
-    vec3 rimCyan = toLinear(vec3(0.18, 0.88, 1.00));
-    vec3 rimViolet = toLinear(vec3(0.62, 0.36, 1.00));
+    vec3 keyCol = toLinear(vec3(0.92, 0.95, 1.00));
+    vec3 fillCol = toLinear(vec3(0.16, 0.38, 0.80));
+    vec3 sssCol = toLinear(vec3(0.84, 0.36, 0.62));
+
+    color = base * (0.10 + wrapKey * 0.70 * keyCol + fillDiff * 0.24 * fillCol) * mix(0.36, 1.0, sulcAO);
+    // Warm pearl-rose subsurface translucency
+    color += sssCol * (backSSS * 0.30 + wrapKey * 0.09 * (1.0 - sulc)) * (1.0 - 0.72 * sulc);
+
+    // Luminous sapphire-cyan to iris-violet Fresnel edge rim
+    vec3 rimCyan = toLinear(vec3(0.16, 0.90, 1.00));
+    vec3 rimViolet = toLinear(vec3(0.64, 0.34, 1.00));
     vec3 glassRimCol = mix(rimCyan, rimViolet, clamp(0.5 + 0.5 * N.y - 0.25 * N.x, 0.0, 1.0));
-    color += glassRimCol * fresnel * 0.88;
-    color += glassRimCol * rimDiff * 0.22;
-    // Tight wet blown-glass specular highlights
-    color += toLinear(vec3(0.82, 0.95, 1.0)) * (specSharp * 0.62 + specBroad * 0.09 + specRim * 0.26);
+    color += mix(glassRimCol, film, 0.30) * fresnel * 1.05;
+    color += glassRimCol * rimDiff * 0.20;
 
-    // Subtle organic cortical bioluminescence on gyral ridges
-    float ridgeGlow = (1.0 - sulc) * (0.35 + 0.65 * fine);
-    emissive += mix(rimCyan, rimViolet, micro) * ambientWave * ridgeGlow * 0.16;
+    // Dual-lobe liquid-glass specular
+    color += mix(toLinear(vec3(0.88, 0.97, 1.0)), film, 0.22) * (specSharp * 0.96 + specBroad * 0.11 + specRim * 0.30);
+
+    // Delicate animated synaptic filigree shimmering along gyral crests
+    float ridgeGlow = (1.0 - smoothstep(0.05, 0.55, sulc)) * (0.45 + 0.55 * fine);
+    emissive += mix(rimCyan, toLinear(vec3(1.0, 0.84, 0.68)), micro * 0.55) * ambientWave * ridgeGlow * (0.16 + filigree * 0.18);
     // Active pathway glow
-    emissive += mix(uPathwayColor, toLinear(vec3(1.0, 0.92, 0.72)), activeWave * 0.32) * pathwayPulse * 0.76;
-    // Faint anatomical pial vein trace inside deep sulci
-    color = mix(color, toLinear(vec3(0.14, 0.06, 0.24)), vesselMask * 0.45);
+    emissive += mix(uPathwayColor, toLinear(vec3(1.0, 0.90, 0.68)), activeWave * 0.38) * pathwayPulse * 0.82;
+    // Faint dark indigo pial trace deep in sulci
+    color = mix(color, toLinear(vec3(0.08, 0.04, 0.16)), vesselMask * 0.48);
 
-    // Crystal-clear smoky glass alpha so jewel-like nuclei & crisp DTI fibers pop inside
-    float crownSheer = mix(0.64, 0.96, sulc * 0.50 + fresnelSoft * 0.50);
-    alpha = clamp(uOpacity * crownSheer + fresnel * (1.0 - uOpacity * 0.65) * 0.52, 0.0, 0.96);
+    // Smoked crystal transparency (0.46..0.90) letting gemstone nuclei & silk tracts glow inside
+    float crownSheer = mix(0.52, 0.94, sulc * 0.52 + fresnelSoft * 0.48);
+    alpha = clamp(uOpacity * crownSheer + fresnel * (1.0 - uOpacity * 0.55) * 0.46, 0.0, 0.92);
     if (isBack) {
-      color *= 0.32;
-      alpha *= 0.48;
+      color *= 0.26;
+      alpha *= 0.42;
     }
 
   } else if (mode == 1) {
     // === MODE 1: ANATOMICAL REALISM (IN VIVO) ===
-    vec3 gyrusIvory = toLinear(vec3(0.86, 0.71, 0.65));
-    vec3 gyrusWarm  = toLinear(vec3(0.80, 0.59, 0.55));
-    vec3 sulcVessel = toLinear(vec3(0.36, 0.10, 0.12));
-    vec3 sulcShadow = toLinear(vec3(0.46, 0.21, 0.22));
+    vec3 gyrusIvory = toLinear(vec3(0.85, 0.69, 0.62));
+    vec3 gyrusWarm  = toLinear(vec3(0.78, 0.56, 0.51));
+    vec3 sulcVessel = toLinear(vec3(0.30, 0.07, 0.09));
+    vec3 sulcShadow = toLinear(vec3(0.40, 0.17, 0.18));
 
     vec3 base = mix(gyrusIvory, gyrusWarm, micro * 0.65 + curv * 0.25);
-    base = mix(base, sulcShadow, smoothstep(0.28, 0.78, sulc));
-    base = mix(base, sulcVessel, smoothstep(0.66, 0.98, sulc) * 0.72);
-    // Fine crimson pial micro-capillaries nestled in sulci
-    base = mix(base, toLinear(vec3(0.42, 0.07, 0.09)), vesselMask * 0.78);
-    base *= mix(1.0, 0.72, curvCrease * 0.55);
+    base = mix(base, sulcShadow, smoothstep(0.26, 0.76, sulc));
+    base = mix(base, sulcVessel, smoothstep(0.62, 0.96, sulc) * 0.80);
+    // Richer crimson arterial pial micro-capillaries nestled in sulci
+    base = mix(base, toLinear(vec3(0.36, 0.04, 0.06)), vesselMask * 0.88);
+    base *= mix(1.0, 0.68, curvCrease * 0.58);
 
-    vec3 keyCol = toLinear(vec3(1.00, 0.95, 0.89));
-    vec3 fillCol = toLinear(vec3(0.70, 0.78, 0.92));
-    vec3 sssCol = toLinear(vec3(0.88, 0.34, 0.28));
+    vec3 keyCol = toLinear(vec3(1.00, 0.95, 0.88));
+    vec3 fillCol = toLinear(vec3(0.66, 0.75, 0.90));
+    vec3 sssCol = toLinear(vec3(0.92, 0.31, 0.24));
 
-    color = base * (0.16 + wrapKey * 0.74 * keyCol + fillDiff * 0.22 * fillCol) * mix(0.68, 1.0, sulcAO);
-    // Living wrap subsurface scattering
-    float sss = pow(1.0 - max(dot(N, keyDir), 0.0), 1.4) * wrapKey;
-    color += sssCol * (sss * 0.14 + backSSS * 0.22) * (1.0 - 0.5 * sulc);
-    // Subtle neutral Fresnel bounce
-    color += toLinear(vec3(0.95, 0.82, 0.78)) * fresnel * 0.20;
-    // Wet arachnoid clear-coat specular sheen
-    color += vec3(0.98, 0.96, 0.94) * (specSharp * 0.68 + specBroad * 0.14 + specRim * 0.18);
-    // Active pathway subtle arterial/metabolic highlight
+    color = base * (0.14 + wrapKey * 0.74 * keyCol + fillDiff * 0.22 * fillCol) * mix(0.62, 1.0, sulcAO);
+    float sss = pow(1.0 - max(dot(N, keyDir), 0.0), 1.45) * wrapKey;
+    color += sssCol * (sss * 0.18 + backSSS * 0.26) * (1.0 - 0.52 * sulc);
+    color += toLinear(vec3(0.95, 0.80, 0.74)) * fresnel * 0.22;
+    // Wet arachnoid clear-coat dual-lobe specular sheen
+    color += vec3(0.99, 0.97, 0.94) * (specSharp * 0.88 + specBroad * 0.16 + specRim * 0.22);
     emissive += mix(uPathwayColor, toLinear(vec3(1.0, 0.78, 0.45)), 0.35) * pathwayPulse * 0.42;
 
     if (isBack) {
-      color *= 0.48;
-      alpha *= 0.65;
+      color *= 0.46;
+      alpha *= 0.62;
     }
 
   } else if (mode == 2) {
     // === MODE 2: FUNCTIONAL PARCELLATION ATLAS ===
     vec3 parBase = mix(rColor, toLinear(vec3(0.94, 0.96, 1.0)), 0.10);
-    // Soft darkened sulcal creases for unmistakable gyrus readability
-    vec3 base = parBase * mix(1.06, 0.34, smoothstep(0.18, 0.92, sulc));
-    base *= mix(1.0, 0.76, curvCrease * 0.6);
+    vec3 base = parBase * mix(1.06, 0.30, smoothstep(0.18, 0.92, sulc));
+    base *= mix(1.0, 0.72, curvCrease * 0.6);
     base *= (0.94 + 0.12 * micro);
 
-    // Subtle crisp boundary groove between distinct DK regions
     float bGlow = regBorder * (0.28 + 0.72 * max(isSelected, isHovered));
-    base = mix(base, toLinear(vec3(0.06, 0.09, 0.16)), regBorder * 0.45 * (1.0 - max(isSelected, isHovered)));
+    base = mix(base, toLinear(vec3(0.05, 0.08, 0.15)), regBorder * 0.45 * (1.0 - max(isSelected, isHovered)));
 
-    color = base * (0.24 + wrapKey * 0.66 + fillDiff * 0.20) + rColor * fresnel * 0.22;
-    color += vec3(0.92, 0.96, 1.0) * (specSharp * 0.30 + specBroad * 0.09);
+    color = base * (0.22 + wrapKey * 0.66 + fillDiff * 0.20) + rColor * fresnel * 0.26;
+    color += vec3(0.92, 0.96, 1.0) * (specSharp * 0.42 + specBroad * 0.09);
     emissive += mix(toLinear(vec3(0.60, 0.95, 1.0)), vec3(1.0), 0.35) * bGlow * 0.55;
     emissive += uPathwayColor * pathwayPulse * 0.52;
 
     if (isBack) {
-      color *= 0.45;
-      alpha *= 0.58;
+      color *= 0.42;
+      alpha *= 0.56;
+    }
+
+  } else if (mode == 3) {
+    // === MODE 3: CONNECTOME GLOW (CRYSTALLINE SAPPHIRE GHOST SHELL) ===
+    vec3 ghostDeep = toLinear(vec3(0.03, 0.09, 0.22));
+    vec3 ghostRim  = toLinear(vec3(0.20, 0.86, 1.00));
+    vec3 ghostAlt  = toLinear(vec3(0.56, 0.38, 1.00));
+    vec3 rimCol = mix(ghostRim, ghostAlt, clamp(0.5 + 0.5 * N.y, 0.0, 1.0));
+
+    // Razor-sharp sulcal ridge etching reveals cortical folds as architectural blueprint
+    float sulcEtch = smoothstep(0.42, 0.86, sulc) * 0.28;
+    float crownEtch = (1.0 - smoothstep(0.04, 0.22, sulc)) * 0.16 * (0.4 + 0.6 * fine);
+    color = ghostDeep * (0.28 + wrapKey * 0.25) + rimCol * (fresnel * 1.25 + sulcEtch * 0.42 + crownEtch * 0.35);
+    color += rimCol * specSharp * 0.72;
+    emissive += rimCol * (fresnel * 0.46 + sulcEtch * 0.12);
+    emissive += uPathwayColor * pathwayPulse * 0.55;
+
+    alpha = clamp(0.04 + fresnelSoft * 0.32 + sulcEtch * 0.14 + crownEtch * 0.10 + pathwayPulse * 0.18, 0.0, 0.58);
+    if (isBack) {
+      alpha *= 0.24;
     }
 
   } else {
-    // === MODE 3: CONNECTOME GLOW (SPECTRAL GHOST SHELL) ===
-    vec3 ghostDeep = toLinear(vec3(0.06, 0.16, 0.30));
-    vec3 ghostRim  = toLinear(vec3(0.24, 0.85, 1.00));
-    vec3 ghostAlt  = toLinear(vec3(0.56, 0.42, 1.00));
-    vec3 rimCol = mix(ghostRim, ghostAlt, clamp(0.5 + 0.5 * N.y, 0.0, 1.0));
+    // === MODE 4: AURELIA (GREG DUNN 'SELF REFLECTED' 24K GOLD LEAF & OBSIDIAN) ===
+    vec3 goldBright = toLinear(vec3(1.00, 0.95, 0.76)); // #fff2c2 specular glint
+    vec3 gold24k    = toLinear(vec3(0.96, 0.79, 0.43)); // #f6c96e burnished leaf
+    vec3 roseCopper = toLinear(vec3(0.85, 0.54, 0.24)); // #d98a3c antique copper
+    vec3 obsidian   = toLinear(vec3(0.008, 0.006, 0.004));
+    vec3 amberMid   = toLinear(vec3(0.20, 0.11, 0.035));
 
-    float foldTrace = smoothstep(0.45, 0.90, sulc) * 0.22;
-    color = ghostDeep * (0.35 + wrapKey * 0.35) + rimCol * (fresnel * 1.15 + foldTrace * 0.35);
-    color += rimCol * specSharp * 0.45;
-    emissive += rimCol * fresnel * 0.42;
-    emissive += uPathwayColor * pathwayPulse * 0.55;
+    // Matte velvet obsidian valleys contrasting sharply with burnished gold ridges
+    float ridgeMask = 1.0 - smoothstep(0.10, 0.60, sulc);
+    vec3 metalBase = mix(roseCopper, gold24k, 0.45 + 0.38 * micro + 0.25 * (1.0 - curv));
+    vec3 base = mix(metalBase, amberMid, smoothstep(0.20, 0.68, sulc));
+    base = mix(base, obsidian, smoothstep(0.54, 0.90, sulc));
+    base *= mix(1.0, 0.38, curvCrease * (1.0 - vInflatedMix * 0.4));
 
-    // Ultra-translucent ~14% silhouette shell revealing radiant DTI tracts inside
-    alpha = clamp(0.055 + fresnelSoft * 0.34 + foldTrace * 0.14 + pathwayPulse * 0.18, 0.0, 0.62);
+    vec3 keyCol = toLinear(vec3(1.00, 0.93, 0.78));
+    vec3 fillCol = toLinear(vec3(0.20, 0.32, 0.56));
+    color = base * (0.09 + wrapKey * 0.62 * keyCol + fillDiff * 0.18 * fillCol) * mix(0.28, 1.0, sulcAO);
+
+    // Anisotropic micro-etched gold-leaf glint dynamically tracking camera orbit
+    color += mix(gold24k, goldBright, 0.55) * anisoGold * ridgeMask * 0.68;
+    color += goldBright * (specSharp * 0.92 + specRim * 0.24) * (0.25 + 0.75 * ridgeMask);
+
+    // Warm smoked-amber + burnished gold Fresnel rim (subtle sapphire back-edge counterpoint)
+    vec3 aureliaRim = mix(gold24k, toLinear(vec3(0.32, 0.66, 0.96)), smoothstep(0.35, -0.55, N.x) * 0.35);
+    color += aureliaRim * fresnel * 0.92;
+    color += toLinear(vec3(0.88, 0.52, 0.18)) * backSSS * 0.26 * (1.0 - sulc * 0.7);
+
+    // Molten liquid-gold + celestial sapphire traveling firing waves
+    vec3 waveGold = toLinear(vec3(1.00, 0.84, 0.36));
+    vec3 waveSapph = toLinear(vec3(0.26, 0.72, 1.00));
+    vec3 fireCol = mix(waveGold, waveSapph, smoothstep(0.45, 0.85, micro));
+    emissive += fireCol * ambientWave * ridgeMask * (0.22 + filigree * 0.28);
+    emissive += mix(uPathwayColor, goldBright, activeWave * 0.45) * pathwayPulse * 0.86;
+
+    // Smoked-amber crystal transparency revealing jewel subcortical nuclei & gold fibers
+    float amberSheer = mix(0.60, 0.94, sulc * 0.50 + fresnelSoft * 0.50);
+    alpha = clamp(uOpacity * amberSheer + fresnel * 0.32, 0.0, 0.94);
     if (isBack) {
-      alpha *= 0.30;
+      color *= 0.28;
+      alpha *= 0.44;
     }
   }
 

@@ -85,24 +85,32 @@ void main() {
   int mode = int(floor(uRenderMode + 0.5));
   vec3 arteryDark = toLinear(vec3(0.42, 0.05, 0.08));
   vec3 arteryBright = toLinear(vec3(0.92, 0.16, 0.20));
-  vec3 bioTint = toLinear(vec3(0.96, 0.26, 0.42));
+  vec3 bioTint = toLinear(vec3(0.96, 0.22, 0.42));
+  vec3 rimTint = bioTint;
 
   vec3 baseCol = mix(arteryDark, arteryBright, 0.45 + vPulse * 0.45);
   float alpha = 0.90;
 
   if (mode == 0) {
-    baseCol = mix(baseCol, bioTint, 0.36);
-    alpha = 0.62;
+    // Luminous ruby-rose blown-glass vessels
+    baseCol = mix(toLinear(vec3(0.48, 0.06, 0.20)), bioTint, 0.52 + vPulse * 0.32);
+    rimTint = toLinear(vec3(1.00, 0.46, 0.64));
+    alpha = 0.64;
   } else if (mode == 2) {
-    alpha = 0.55;
+    alpha = 0.52;
   } else if (mode == 3) {
-    baseCol = mix(toLinear(vec3(0.75, 0.18, 0.32)), toLinear(vec3(0.98, 0.34, 0.46)), vPulse);
-    alpha = 0.32;
+    baseCol = mix(toLinear(vec3(0.68, 0.16, 0.30)), toLinear(vec3(0.96, 0.30, 0.46)), vPulse);
+    alpha = 0.28;
+  } else if (mode == 4) {
+    // Aurelia: delicate antique bronze-crimson / molten-copper arteries
+    baseCol = mix(toLinear(vec3(0.38, 0.09, 0.06)), toLinear(vec3(0.86, 0.36, 0.18)), 0.42 + vPulse * 0.48);
+    rimTint = toLinear(vec3(1.00, 0.72, 0.36));
+    alpha = 0.72;
   }
 
-  vec3 color = baseCol * (0.28 + diff * 0.72);
-  color += bioTint * (fresnel * 0.45 + vPulse * 0.28);
-  color += vec3(1.0, 0.92, 0.92) * spec * 0.65;
+  vec3 color = baseCol * (0.24 + diff * 0.76);
+  color += rimTint * (fresnel * 0.56 + vPulse * 0.32);
+  color += vec3(1.0, 0.92, 0.90) * spec * 0.72;
 
   float finalAlpha = clamp(alpha * uFade * uInflateFade, 0.0, 1.0);
   if (finalAlpha < 0.01) discard;

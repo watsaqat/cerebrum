@@ -5,6 +5,7 @@ import {
   Compass,
   Eye,
   EyeOff,
+  Gem,
   GitBranch,
   HelpCircle,
   Layers,
@@ -47,6 +48,13 @@ const RENDER_MODES: {
     shortLabel: 'Bio',
     icon: Sparkles,
     tooltip: 'Bioluminescent Glass Atlas',
+  },
+  {
+    id: 'aurelia',
+    label: 'Aurelia',
+    shortLabel: 'Gold',
+    icon: Gem,
+    tooltip: 'Aurelia — 24k Gold Leaf & Obsidian Gallery Edition',
   },
   {
     id: 'realistic',
@@ -158,13 +166,22 @@ export const TopBar: React.FC<TopBarProps> = ({
             height: 24,
             borderRadius: '50%',
             background:
-              'radial-gradient(circle at 35% 30%, rgba(92,225,230,0.45), rgba(167,139,250,0.22) 60%, rgba(10,16,30,0.9))',
-            border: '1px solid rgba(92,225,230,0.42)',
+              renderMode === 'aurelia'
+                ? 'radial-gradient(circle at 35% 30%, rgba(246,201,110,0.48), rgba(217,138,60,0.24) 62%, rgba(12,10,8,0.92))'
+                : 'radial-gradient(circle at 35% 30%, rgba(92,225,230,0.45), rgba(167,139,250,0.22) 60%, rgba(10,16,30,0.9))',
+            border:
+              renderMode === 'aurelia'
+                ? '1px solid rgba(246,201,110,0.52)'
+                : '1px solid rgba(92,225,230,0.42)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            color: '#e6fdff',
-            boxShadow: '0 0 14px rgba(92,225,230,0.28)',
+            color: renderMode === 'aurelia' ? '#fef3c7' : '#e6fdff',
+            boxShadow:
+              renderMode === 'aurelia'
+                ? '0 0 16px rgba(246,201,110,0.34)'
+                : '0 0 14px rgba(92,225,230,0.28)',
+            transition: 'all 320ms ease',
           }}
         >
           <Brain size={14} strokeWidth={1.9} />
@@ -187,8 +204,10 @@ export const TopBar: React.FC<TopBarProps> = ({
               fontFamily: 'var(--font-mono)',
               fontSize: 10,
               letterSpacing: '0.1em',
-              color: 'var(--accent-cyan)',
-              opacity: 0.82,
+              color:
+                renderMode === 'aurelia' ? '#f6c96e' : 'var(--accent-cyan)',
+              opacity: 0.86,
+              transition: 'color 320ms ease',
             }}
           >
             // 3D ATLAS
@@ -211,6 +230,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         {RENDER_MODES.map((mode) => {
           const Icon = mode.icon;
           const active = renderMode === mode.id;
+          const isAurelia = mode.id === 'aurelia';
           return (
             <button
               key={mode.id}
@@ -218,13 +238,27 @@ export const TopBar: React.FC<TopBarProps> = ({
               onClick={() => onRenderModeChange(mode.id)}
               title={mode.tooltip}
               aria-pressed={active}
-              className={`hud-btn ${active ? 'active' : ''}`}
+              className={`hud-btn ${active && !isAurelia ? 'active' : ''}`}
               style={{
                 height: 30,
-                padding: '0 10px',
+                padding: '0 9px',
                 borderRadius: 999,
                 fontSize: 11.5,
                 gap: 5,
+                ...(active && isAurelia
+                  ? {
+                      background:
+                        'linear-gradient(135deg, rgba(246, 201, 110, 0.24), rgba(217, 138, 60, 0.16))',
+                      borderColor: 'rgba(246, 201, 110, 0.56)',
+                      color: '#fff4d4',
+                      boxShadow:
+                        '0 0 20px rgba(246, 201, 110, 0.24), inset 0 1px 0 rgba(255, 242, 194, 0.22)',
+                    }
+                  : !active && isAurelia
+                    ? {
+                        color: 'rgba(246, 201, 110, 0.82)',
+                      }
+                    : {}),
               }}
             >
               <Icon size={13} strokeWidth={1.85} />

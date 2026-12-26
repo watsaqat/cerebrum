@@ -8,6 +8,7 @@ export type ScaleLevel = 'macro' | 'column' | 'neuron' | 'synapse';
 
 export type RenderMode =
   | 'bioluminescent'
+  | 'aurelia'
   | 'realistic'
   | 'parcellation'
   | 'connectome';

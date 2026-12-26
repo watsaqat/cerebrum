@@ -1,9 +1,15 @@
 import React from 'react';
 import { ChevronDown } from 'lucide-react';
-import { SCALE_ORDER, SCALE_PRESETS, type ScaleLevel } from '../types/brain';
+import {
+  SCALE_ORDER,
+  SCALE_PRESETS,
+  type RenderMode,
+  type ScaleLevel,
+} from '../types/brain';
 
 export interface ScaleLadderProps {
   scaleLevel: ScaleLevel;
+  renderMode?: RenderMode;
   onSelectScale: (level: ScaleLevel) => void;
 }
 
@@ -32,9 +38,13 @@ const DISPLAY_PCT: Record<ScaleLevel, number> = {
 
 export const ScaleLadder: React.FC<ScaleLadderProps> = ({
   scaleLevel,
+  renderMode,
   onSelectScale,
 }) => {
   const activePct = DISPLAY_PCT[scaleLevel];
+  const isAurelia = renderMode === 'aurelia';
+  const accent = isAurelia ? '#f6c96e' : 'var(--accent-cyan)';
+  const accentRgb = isAurelia ? '246, 201, 110' : '92, 225, 230';
 
   return (
     <aside
@@ -66,8 +76,9 @@ export const ScaleLadder: React.FC<ScaleLadderProps> = ({
           className="font-mono-tabular"
           style={{
             fontSize: 9.5,
-            color: 'var(--accent-cyan)',
-            opacity: 0.9,
+            color: accent,
+            opacity: 0.92,
+            transition: 'color 300ms ease',
           }}
         >
           10⁶×
@@ -85,8 +96,9 @@ export const ScaleLadder: React.FC<ScaleLadderProps> = ({
             bottom: 8,
             width: 2,
             borderRadius: 99,
-            background:
-              'linear-gradient(180deg, rgba(92,225,230,0.45) 0%, rgba(167,139,250,0.35) 55%, rgba(244,114,182,0.45) 100%)',
+            background: isAurelia
+              ? 'linear-gradient(180deg, rgba(246,201,110,0.52) 0%, rgba(217,138,60,0.36) 55%, rgba(167,139,250,0.38) 100%)'
+              : 'linear-gradient(180deg, rgba(92,225,230,0.45) 0%, rgba(167,139,250,0.35) 55%, rgba(244,114,182,0.45) 100%)',
           }}
         />
 
@@ -121,11 +133,10 @@ export const ScaleLadder: React.FC<ScaleLadderProps> = ({
             height: 10,
             borderRadius: '50%',
             transform: 'translateY(-50%)',
-            background: '#ecfeff',
-            border: '2px solid var(--accent-cyan)',
-            boxShadow:
-              '0 0 12px rgba(92,225,230,0.9), 0 0 24px rgba(92,225,230,0.45)',
-            transition: 'top 520ms cubic-bezier(0.22, 1, 0.36, 1)',
+            background: isAurelia ? '#fff7dc' : '#ecfeff',
+            border: `2px solid ${accent}`,
+            boxShadow: `0 0 12px rgba(${accentRgb}, 0.9), 0 0 24px rgba(${accentRgb}, 0.45)`,
+            transition: 'top 520ms cubic-bezier(0.22, 1, 0.36, 1), border-color 300ms ease',
             pointerEvents: 'none',
             zIndex: 3,
           }}
@@ -157,10 +168,10 @@ export const ScaleLadder: React.FC<ScaleLadderProps> = ({
                 padding: '4px 8px',
                 borderRadius: 'var(--radius-xs)',
                 border: active
-                  ? '1px solid rgba(92,225,230,0.38)'
+                  ? `1px solid rgba(${accentRgb}, 0.42)`
                   : '1px solid transparent',
                 background: active
-                  ? 'rgba(92,225,230,0.12)'
+                  ? `rgba(${accentRgb}, 0.13)`
                   : 'transparent',
                 cursor: 'pointer',
                 textAlign: 'left',
@@ -181,7 +192,11 @@ export const ScaleLadder: React.FC<ScaleLadderProps> = ({
                   style={{
                     fontSize: 11.5,
                     fontWeight: active ? 600 : 500,
-                    color: active ? '#f0feff' : 'var(--text-secondary)',
+                    color: active
+                      ? isAurelia
+                        ? '#fff7dc'
+                        : '#f0feff'
+                      : 'var(--text-secondary)',
                     lineHeight: 1.2,
                     whiteSpace: 'nowrap',
                   }}
@@ -192,7 +207,7 @@ export const ScaleLadder: React.FC<ScaleLadderProps> = ({
                   className="font-mono-tabular"
                   style={{
                     fontSize: 9.5,
-                    color: active ? 'var(--accent-cyan)' : 'var(--text-muted)',
+                    color: active ? accent : 'var(--text-muted)',
                     whiteSpace: 'nowrap',
                     flexShrink: 0,
                   }}
@@ -219,7 +234,7 @@ export const ScaleLadder: React.FC<ScaleLadderProps> = ({
           color: 'var(--text-muted)',
         }}
       >
-        <ChevronDown size={11} style={{ color: 'var(--accent-cyan)', opacity: 0.75 }} />
+        <ChevronDown size={11} style={{ color: accent, opacity: 0.78 }} />
         <span>
           {scaleLevel === 'synapse' ? 'Scroll out to ascend' : 'Scroll deep to dive'}
         </span>

@@ -19,6 +19,7 @@ const STYLE_TO_INT: Record<SubcorticalStyle, number> = {
 export interface SubcorticalUniforms {
   [uniform: string]: THREE.IUniform<unknown>;
   uBioColor: THREE.IUniform<THREE.Color>;
+  uAureliaColor: THREE.IUniform<THREE.Color>;
   uRealColor: THREE.IUniform<THREE.Color>;
   uParColor: THREE.IUniform<THREE.Color>;
   uStyle: THREE.IUniform<number>;
@@ -51,6 +52,7 @@ void main() {
 
 const SUBCORTICAL_FRAGMENT_SHADER = /* glsl */ `
 uniform vec3 uBioColor;
+uniform vec3 uAureliaColor;
 uniform vec3 uRealColor;
 uniform vec3 uParColor;
 uniform float uStyle;
@@ -175,60 +177,74 @@ void main() {
   float backSSS = pow(clamp(dot(V, -keyDir + N * 0.35), 0.0, 1.0), 2.4);
 
   vec3 Hkey = normalize(keyDir + V);
-  float specBroad = pow(max(dot(N, Hkey), 0.0), 20.0);
-  float specSharp = pow(max(dot(N, Hkey), 0.0), 82.0);
+  float specBroad = pow(max(dot(N, Hkey), 0.0), 22.0);
+  float specSharp = pow(max(dot(N, Hkey), 0.0), 115.0);
 
   vec3 baseCol = uBioColor;
   if (mode == 1) baseCol = uRealColor;
   else if (mode == 2) baseCol = uParColor;
   else if (mode == 3) baseCol = mix(uBioColor, toLinear(vec3(0.18, 0.62, 0.92)), 0.45);
+  else if (mode == 4) baseCol = uAureliaColor;
 
   float micro = fbm(vLocalPos * 3.1);
+  // Internal translucent gemstone veining driven by warped fbm
+  float jewelVein = pow(clamp(fbm(vLocalPos * 2.8 + N * 0.55), 0.0, 1.0), 1.65);
   vec3 color = vec3(0.0);
   vec3 emissive = vec3(0.0);
   float alpha = 1.0;
 
   if (style == 2) {
-    // === VENTRICLES: Luminous Translucent Aquamarine CSF with Caustic Shimmer ===
+    // === VENTRICLES: Luminous Translucent Aquamarine / Citrine CSF with Caustic Shimmer ===
     float causticA = sin(vLocalPos.x * 5.2 + vLocalPos.y * 4.4 + uTime * 1.15 + micro * 3.2);
     float causticB = sin(vLocalPos.z * 6.0 - vLocalPos.y * 3.8 - uTime * 0.9 + micro * 2.7);
     float caustic = pow(clamp(0.5 + 0.5 * causticA * causticB, 0.0, 1.0), 2.5);
-    vec3 csfDeep = (mode == 1) ? toLinear(vec3(0.18, 0.50, 0.62)) : toLinear(vec3(0.12, 0.62, 0.80));
-    vec3 csfLite = (mode == 1) ? toLinear(vec3(0.52, 0.85, 0.94)) : toLinear(vec3(0.36, 0.98, 1.00));
+    vec3 csfDeep = (mode == 1)
+      ? toLinear(vec3(0.18, 0.50, 0.62))
+      : (mode == 4 ? toLinear(vec3(0.14, 0.42, 0.48)) : toLinear(vec3(0.08, 0.54, 0.78)));
+    vec3 csfLite = (mode == 1)
+      ? toLinear(vec3(0.52, 0.85, 0.94))
+      : (mode == 4 ? toLinear(vec3(0.68, 0.92, 0.82)) : toLinear(vec3(0.32, 0.96, 1.00)));
     color = mix(csfDeep, csfLite, caustic * 0.55 + fresnel * 0.65);
-    color *= (0.42 + wrapKey * 0.58);
-    color += csfLite * (specSharp * 0.72 + fresnel * 0.52);
-    emissive += csfLite * (caustic * 0.24 + fresnel * 0.28);
-    alpha = clamp(0.28 + fresnel * 0.50 + caustic * 0.14, 0.0, 0.88);
+    color *= (0.38 + wrapKey * 0.62);
+    color += csfLite * (specSharp * 0.86 + fresnel * 0.62);
+    emissive += csfLite * (caustic * 0.28 + fresnel * 0.34);
+    alpha = clamp(0.24 + fresnel * 0.52 + caustic * 0.14, 0.0, 0.86);
     if (mode == 3) alpha *= 0.62;
   } else {
-    // === SOLID SUBCORTICAL NUCLEI, CEREBELLUM, BRAINSTEM, CALLOSUM ===
-    vec3 litBase = baseCol * (0.90 + 0.20 * micro) * foliaShade;
+    // === SUBCORTICAL NUCLEI: Backlit Carved Gemstones (modes 0 & 4) / Realistic Tissue ===
+    bool isGemMode = (mode == 0 || mode == 4);
+    vec3 litBase = baseCol * (isGemMode ? (0.40 + 0.36 * jewelVein) : (0.90 + 0.20 * micro)) * foliaShade;
     if (style == 4) {
-      litBase = mix(litBase, litBase * 1.24, fiberStripe * 0.35);
+      litBase = mix(litBase, litBase * 1.48, fiberStripe * 0.42);
     }
 
-    vec3 keyTint = (mode == 1) ? toLinear(vec3(1.0, 0.95, 0.89)) : toLinear(vec3(0.92, 0.95, 1.0));
+    vec3 keyTint = (mode == 1)
+      ? toLinear(vec3(1.0, 0.95, 0.89))
+      : (mode == 4 ? toLinear(vec3(1.0, 0.91, 0.72)) : toLinear(vec3(0.90, 0.95, 1.0)));
     vec3 rimTint = (mode == 1)
       ? mix(baseCol, vec3(0.95, 0.82, 0.78), 0.4)
-      : mix(baseCol, toLinear(vec3(0.42, 0.94, 1.0)), 0.52);
+      : (mode == 4 ? mix(baseCol, toLinear(vec3(1.0, 0.86, 0.48)), 0.52) : mix(baseCol, toLinear(vec3(0.36, 0.94, 1.0)), 0.48));
 
-    color = litBase * (0.20 + wrapKey * 0.72 * keyTint + fillDiff * 0.25);
-    // Biological subsurface scattering
-    color += baseCol * (backSSS * 0.34 + wrapKey * 0.12) * mix(0.6, 1.0, foliaRidge);
-    // Jewel-like Fresnel glow in bioluminescent / connectome modes
-    float rimStr = (mode == 0) ? 0.62 : (mode == 3 ? 0.85 : 0.26);
-    color += rimTint * (fresnel * rimStr + rimDiff * 0.16);
-    color += vec3(0.94, 0.97, 1.0) * (specSharp * 0.52 + specBroad * 0.12);
+    color = litBase * (0.16 + wrapKey * 0.74 * keyTint + fillDiff * 0.24);
+    // Backlit internal gemstone translucency & subsurface scatter
+    color += baseCol * (backSSS * (isGemMode ? 0.64 : 0.34) + jewelVein * (isGemMode ? 0.26 : 0.0)) * mix(0.55, 1.0, foliaRidge);
+    // Vibrant glowing Fresnel gemstone edge
+    float rimStr = (mode == 0) ? 1.12 : (mode == 4 ? 1.18 : (mode == 3 ? 0.92 : 0.26));
+    color += rimTint * (fresnel * rimStr + rimDiff * 0.20);
+    color += keyTint * (specSharp * (isGemMode ? 0.90 : 0.52) + specBroad * 0.14);
 
-    // Subtle internal radiance for deep nuclei in bioluminescent mode
     if (mode == 0 && style == 0) {
-      emissive += baseCol * (0.14 + fresnel * 0.20);
-    } else if (mode == 0 && style == 4) {
-      emissive += mix(baseCol, toLinear(vec3(0.55, 0.85, 1.0)), 0.4) * (0.10 + fiberStripe * 0.08);
+      emissive += baseCol * (0.18 * jewelVein + fresnel * 0.38);
+      alpha = 0.88;
+    } else if (mode == 4 && style == 0) {
+      emissive += baseCol * (0.22 * jewelVein + fresnel * 0.42);
+      alpha = 0.88;
+    } else if ((mode == 0 || mode == 4) && style == 4) {
+      emissive += mix(baseCol, rimTint, 0.38) * (0.10 + fiberStripe * 0.12 + fresnel * 0.22);
+      alpha = 0.84;
     } else if (mode == 3) {
-      emissive += baseCol * (0.12 + fresnel * 0.34);
-      alpha = (style == 1 || style == 3) ? 0.52 : 0.42;
+      emissive += baseCol * (0.14 + fresnel * 0.36);
+      alpha = (style == 1 || style == 3) ? 0.48 : 0.40;
     }
 
     if (isBack) {
@@ -269,27 +285,28 @@ void main() {
 
 export interface SubcorticalPaletteEntry {
   bio: string;
+  aurelia: string;
   real: string;
   par: string;
   style: SubcorticalStyle;
 }
 
 export const SUBCORTICAL_PALETTE: Record<string, SubcorticalPaletteEntry> = {
-  thalamus: { bio: '#f2b866', real: '#d9b1a0', par: '#f5b041', style: 'nuclei' },
-  hippocampus: { bio: '#3dd4b2', real: '#cfb29c', par: '#2ecc71', style: 'nuclei' },
-  amygdala: { bio: '#ff6e7f', real: '#c88c84', par: '#e74c3c', style: 'nuclei' },
-  caudate: { bio: '#9b7dff', real: '#d1b5a8', par: '#9b59b6', style: 'nuclei' },
-  putamen: { bio: '#b388ff', real: '#c79f96', par: '#8e44ad', style: 'nuclei' },
-  pallidum: { bio: '#d2a8ff', real: '#dfcbb8', par: '#a569bd', style: 'nuclei' },
-  accumbens: { bio: '#ff8cd9', real: '#d5a49c', par: '#ec407a', style: 'nuclei' },
-  cerebellum: { bio: '#95aac9', real: '#c8a596', par: '#7f8fa6', style: 'cerebellum' },
-  brainstem: { bio: '#b8c7dc', real: '#dfcfc4', par: '#95a5a6', style: 'brainstem' },
-  ventricles: { bio: '#3ce8ff', real: '#7fd6ea', par: '#38bdf8', style: 'ventricle' },
-  corpus_callosum: { bio: '#e6ecfa', real: '#ece2d6', par: '#d6e4ff', style: 'callosum' },
-  fornix: { bio: '#62f2cf', real: '#e6d8ca', par: '#1abc9c', style: 'callosum' },
-  hypothalamus: { bio: '#ff9f68', real: '#d89b8e', par: '#f39c12', style: 'nuclei' },
-  pituitary: { bio: '#ffc478', real: '#e0a596', par: '#f5b041', style: 'nuclei' },
-  pineal: { bio: '#ffe07a', real: '#d4b48c', par: '#f1c40f', style: 'nuclei' },
+  thalamus: { bio: '#f2b866', aurelia: '#ffaa3b', real: '#d9b1a0', par: '#f5b041', style: 'nuclei' },
+  hippocampus: { bio: '#2ee2ba', aurelia: '#18d49c', real: '#cfb29c', par: '#2ecc71', style: 'nuclei' },
+  amygdala: { bio: '#ff5274', aurelia: '#ff3d5c', real: '#c88c84', par: '#e74c3c', style: 'nuclei' },
+  caudate: { bio: '#8b68ff', aurelia: '#d89a4a', real: '#d1b5a8', par: '#9b59b6', style: 'nuclei' },
+  putamen: { bio: '#a87aff', aurelia: '#c98438', real: '#c79f96', par: '#8e44ad', style: 'nuclei' },
+  pallidum: { bio: '#cb9eff', aurelia: '#e8b86d', real: '#dfcbb8', par: '#a569bd', style: 'nuclei' },
+  accumbens: { bio: '#ff70cc', aurelia: '#f27488', real: '#d5a49c', par: '#ec407a', style: 'nuclei' },
+  cerebellum: { bio: '#8ba4cc', aurelia: '#dfb573', real: '#c8a596', par: '#7f8fa6', style: 'cerebellum' },
+  brainstem: { bio: '#aec2de', aurelia: '#d9caa8', real: '#dfcfc4', par: '#95a5a6', style: 'brainstem' },
+  ventricles: { bio: '#38e8ff', aurelia: '#6ce8d0', real: '#7fd6ea', par: '#38bdf8', style: 'ventricle' },
+  corpus_callosum: { bio: '#dce6ff', aurelia: '#f2d89b', real: '#ece2d6', par: '#d6e4ff', style: 'callosum' },
+  fornix: { bio: '#55f2cc', aurelia: '#6ae8c0', real: '#e6d8ca', par: '#1abc9c', style: 'callosum' },
+  hypothalamus: { bio: '#ff9658', aurelia: '#ffb94d', real: '#d89b8e', par: '#f39c12', style: 'nuclei' },
+  pituitary: { bio: '#ffc470', aurelia: '#ffd275', real: '#e0a596', par: '#f5b041', style: 'nuclei' },
+  pineal: { bio: '#ffe278', aurelia: '#ffeb99', real: '#d4b48c', par: '#f1c40f', style: 'nuclei' },
 };
 
 export function getPaletteForSubcortical(id: string): SubcorticalPaletteEntry {
@@ -302,6 +319,7 @@ export function createSubcorticalMaterial(
 ): THREE.ShaderMaterial {
   const uniforms: SubcorticalUniforms = {
     uBioColor: { value: new THREE.Color(palette.bio) },
+    uAureliaColor: { value: new THREE.Color(palette.aurelia) },
     uRealColor: { value: new THREE.Color(palette.real) },
     uParColor: { value: new THREE.Color(palette.par) },
     uStyle: { value: STYLE_TO_INT[palette.style] },

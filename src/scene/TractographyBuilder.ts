@@ -206,11 +206,11 @@ void main() {
   if (uClipEnabled.y > 0.5 && vWorldPos.y > uClipPlanes.y) discard;
   if (uClipEnabled.z > 0.5 && vWorldPos.z > uClipPlanes.z) discard;
 
-  // Soft Gaussian filament cross-section (crisp silky fibers, prevents additive blowout)
+  // Tapered gossamer silk cross-section with high-energy action-potential beads & decaying comet tails
   float radial = abs(vSide);
-  float core = exp(-radial * radial * 7.8);
-  float halo = exp(-radial * radial * 2.6);
-  float endFade = smoothstep(0.0, 0.09, vT) * smoothstep(1.0, 0.91, vT);
+  float core = exp(-radial * radial * 10.5);
+  float halo = exp(-radial * radial * 3.0);
+  float endFade = smoothstep(0.0, 0.10, vT) * smoothstep(1.0, 0.90, vT);
 
   int mode = int(floor(uRenderMode + 0.5));
 
@@ -219,6 +219,13 @@ void main() {
   float dtiPeak = max(max(dtiLin.r, dtiLin.g), max(dtiLin.b, 0.05));
   dtiLin = (dtiLin / dtiPeak) * 0.92;
 
+  // Mode 4 Aurelia spun-gold / champagne-copper / celestial-sapphire directional palette
+  vec3 auLR = toLinear(vec3(0.98, 0.80, 0.42)); // spun 24k gold (commissural L-R)
+  vec3 auAP = toLinear(vec3(0.88, 0.54, 0.28)); // champagne copper (association A-P)
+  vec3 auSI = toLinear(vec3(0.32, 0.68, 1.00)); // celestial sapphire (projection S-I)
+  vec3 auDir = (auLR * vDirRGB.r + auAP * vDirRGB.g + auSI * vDirRGB.b)
+             / max(vDirRGB.r + vDirRGB.g + vDirRGB.b, 0.01);
+
   vec3 baseCol = uBioColor;
   if (mode == 1) {
     baseCol = mix(uRealColor, dtiLin, 0.16);
@@ -226,47 +233,60 @@ void main() {
     baseCol = mix(uBioColor, dtiLin, 0.40);
   } else if (mode == 3) {
     baseCol = dtiLin;
+  } else if (mode == 4) {
+    baseCol = auDir;
   } else {
-    // Bioluminescent blend: vivid jewel DTI directionality tinted by tract hue
     baseCol = mix(uBioColor, dtiLin, 0.55);
   }
 
-  // Traveling action-potential photon pulses along each fiber
-  float phaseIdle = fract(vT - uTime * (0.24 * uPulseSpeed) + vSeed * 5.31);
-  float idleSpark = pow(max(0.0, 1.0 - abs(phaseIdle - 0.5) * 10.5), 3.4);
+  // Asymmetric high-energy traveling photon bead with decaying comet tail
+  float headIdle = fract(uTime * (0.26 * uPulseSpeed) + vSeed * 5.31);
+  float distIdle = fract(headIdle - vT);
+  float idleBead = exp(-pow(fract(vT - headIdle + 0.5) - 0.5, 2.0) * 1800.0);
+  float idleTail = exp(-distIdle * 14.0) * smoothstep(0.0, 0.006, distIdle) * step(distIdle, 0.24);
+  float idleSpark = idleBead * 1.15 + idleTail * 0.42;
 
-  // Rapid bright packet bursts when tract is active in pathway
-  float phaseActA = fract(vT - uTime * (0.78 * uPulseSpeed) + vSeed * 3.17);
-  float phaseActB = fract(vT - uTime * (0.78 * uPulseSpeed) + vSeed * 3.17 + 0.5);
-  float actPacket = pow(max(0.0, 1.0 - abs(phaseActA - 0.5) * 8.0), 2.8)
-                  + pow(max(0.0, 1.0 - abs(phaseActB - 0.5) * 8.0), 2.8);
+  // Blazing double-bead packet bursts when tract is active in pathway
+  float headActA = fract(uTime * (0.82 * uPulseSpeed) + vSeed * 3.17);
+  float headActB = fract(headActA + 0.5);
+  float dActA = fract(headActA - vT);
+  float dActB = fract(headActB - vT);
+  float actPacket = exp(-pow(fract(vT - headActA + 0.5) - 0.5, 2.0) * 900.0)
+                  + exp(-dActA * 9.5) * step(dActA, 0.30) * 0.48
+                  + exp(-pow(fract(vT - headActB + 0.5) - 0.5, 2.0) * 900.0)
+                  + exp(-dActB * 9.5) * step(dActB, 0.30) * 0.48;
 
-  // Moderated gains prevent 900 overlapping additive fibers from blowing out to white
-  float modeGain = (mode == 3) ? 0.58 : (mode == 1 ? 0.50 : 0.44);
-  vec3 color = baseCol * modeGain * (0.28 + 0.92 * core);
+  // Refined gossamer fiber gains (zero additive white blowout)
+  float modeGain = (mode == 3) ? 0.62 : (mode == 4 ? 0.56 : (mode == 1 ? 0.50 : 0.46));
+  vec3 color = baseCol * modeGain * (0.22 + 1.05 * core);
 
-  // Delicate colored shimmer photons
-  vec3 idleCol = mix(baseCol, vec3(0.85, 0.94, 1.0), 0.28);
-  color += idleCol * idleSpark * (mode == 3 ? 0.58 : 0.26) * core;
+  // Shimmering photon beads
+  vec3 beadCol = (mode == 4)
+    ? toLinear(vec3(1.00, 0.94, 0.72))
+    : mix(baseCol, vec3(0.88, 0.96, 1.0), 0.36);
+  color += beadCol * idleSpark * (mode == 3 ? 0.78 : (mode == 4 ? 0.68 : 0.38)) * core;
 
   // Active pathway glowing action potentials
-  vec3 pulseCol = mix(uPathwayColor, vec3(1.0, 0.94, 0.78), 0.42);
+  vec3 pulseCol = (mode == 4)
+    ? toLinear(vec3(1.00, 0.95, 0.74))
+    : mix(uPathwayColor, vec3(1.0, 0.94, 0.80), 0.44);
   color += mix(uPathwayColor, baseCol, 0.30) * uActivity * 0.28 * halo;
-  color += pulseCol * uActivity * actPacket * (0.95 * core + 0.22 * halo);
+  color += pulseCol * uActivity * actPacket * (1.10 * core + 0.26 * halo);
 
   // Hover & selection emphasis
   if (uHovered > 0.5 && uSelected < 0.5) {
-    color += toLinear(vec3(0.35, 0.90, 1.0)) * 0.28 * halo;
+    color += (mode == 4 ? toLinear(vec3(1.0, 0.86, 0.48)) : toLinear(vec3(0.35, 0.90, 1.0))) * 0.28 * halo;
   }
   if (uSelected > 0.5) {
     float sPulse = 0.85 + 0.15 * sin(uTime * 3.8);
-    color += mix(baseCol, toLinear(vec3(0.45, 0.95, 1.0)), 0.42) * 0.52 * sPulse * halo;
+    vec3 sCol = mode == 4 ? toLinear(vec3(1.0, 0.88, 0.52)) : toLinear(vec3(0.45, 0.95, 1.0));
+    color += mix(baseCol, sCol, 0.48) * 0.56 * sPulse * halo;
   }
 
-  float baseAlpha = (mode == 3) ? 0.26 : (mode == 1 ? 0.36 : 0.19);
+  float baseAlpha = (mode == 3) ? 0.28 : (mode == 4 ? 0.22 : (mode == 1 ? 0.36 : 0.20));
   baseAlpha += uActivity * 0.22 + uSelected * 0.18 + uHovered * 0.10;
   float alpha = clamp(
-    (halo * 0.32 + core * 0.76) * baseAlpha * endFade * uFade * uInflateFade,
+    (halo * 0.28 + core * 0.80) * baseAlpha * endFade * uFade * uInflateFade,
     0.0,
     1.0
   );

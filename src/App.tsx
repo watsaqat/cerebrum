@@ -334,6 +334,7 @@ export const App: React.FC = () => {
   return (
     <div
       className={`cerebrum-root${state.cinemaMode ? ' cinema-mode' : ''}`}
+      data-render-mode={state.renderMode}
     >
       {/* Full-bleed WebGL Canvas Host */}
       <div className="cerebrum-canvas-host" ref={canvasHostRef} />
@@ -369,6 +370,8 @@ export const App: React.FC = () => {
         <FloatingLabels
           labels={labels}
           visible={state.layers.labels && !state.cinemaMode}
+          scaleLevel={state.scaleLevel}
+          renderMode={state.renderMode}
         />
       </div>
 
@@ -391,6 +394,7 @@ export const App: React.FC = () => {
 
         <ScaleLadder
           scaleLevel={state.scaleLevel}
+          renderMode={state.renderMode}
           onSelectScale={handleDiveToScale}
         />
 
@@ -404,6 +408,7 @@ export const App: React.FC = () => {
 
         <InspectorPanel
           state={state}
+          renderMode={state.renderMode}
           onSelectStructure={handleSelectStructure}
           onCloseSelection={() =>
             handleUpdateState({ selectedStructureId: null })

@@ -64,7 +64,113 @@ const RENDER_MODE_INT: Record<RenderMode, number> = {
   realistic: 1,
   parcellation: 2,
   connectome: 3,
+  aurelia: 4,
 };
+
+const CONSTELLATION_VERTEX_SHADER = /* glsl */ `
+#define MAX_REGIONS 40
+
+attribute vec3 aInflatedPos;
+attribute float aRegionId;
+attribute float aHemiSign;
+attribute float aSeed;
+attribute float aSize;
+
+uniform float uInflate;
+uniform float uExplode;
+uniform float uTime;
+uniform float uRegionActivity[MAX_REGIONS];
+uniform float uPixelRatio;
+
+varying vec3 vWorldPos;
+varying float vTwinkle;
+varying float vActivity;
+varying float vSeed;
+
+void main() {
+  float inf = clamp(uInflate, 0.0, 1.0);
+  float infEase = inf * inf * (3.0 - 2.0 * inf);
+  vec3 pos = mix(position, aInflatedPos, infEase);
+  pos.x += aHemiSign * (0.14 + uExplode * 3.8);
+
+  int idx = int(floor(aRegionId + 0.5));
+  float act = 0.0;
+  for (int i = 0; i < MAX_REGIONS; i++) {
+    if (i == idx) act = uRegionActivity[i];
+  }
+  vActivity = act;
+  vSeed = aSeed;
+
+  // Asynchronous organic cortical firing shimmer
+  float twA = 0.5 + 0.5 * sin(uTime * (1.2 + aSeed * 1.9) + aSeed * 43.1);
+  float twB = pow(max(0.0, sin(uTime * (0.45 + aSeed * 0.7) + aSeed * 19.7)), 6.0);
+  vTwinkle = 0.25 + 0.75 * twA + twB * 0.85;
+
+  vec4 worldPos = modelMatrix * vec4(pos, 1.0);
+  vWorldPos = worldPos.xyz;
+  vec4 mvPos = viewMatrix * worldPos;
+  gl_Position = projectionMatrix * mvPos;
+
+  float size = aSize * (0.85 + 0.45 * vTwinkle + act * 0.95) * uPixelRatio;
+  gl_PointSize = clamp(size * (18.0 / max(-mvPos.z, 2.0)), 1.5, 16.0);
+}
+`;
+
+const CONSTELLATION_FRAGMENT_SHADER = /* glsl */ `
+uniform float uRenderMode;
+uniform float uFade;
+uniform vec3 uPathwayColor;
+uniform vec3 uClipPlanes;
+uniform vec3 uClipEnabled;
+
+varying vec3 vWorldPos;
+varying float vTwinkle;
+varying float vActivity;
+varying float vSeed;
+
+vec3 toLinear(vec3 srgb) {
+  return pow(max(srgb, vec3(0.0)), vec3(2.2));
+}
+
+void main() {
+  if (uClipEnabled.x > 0.5 && vWorldPos.x > uClipPlanes.x) discard;
+  if (uClipEnabled.y > 0.5 && vWorldPos.y > uClipPlanes.y) discard;
+  if (uClipEnabled.z > 0.5 && vWorldPos.z > uClipPlanes.z) discard;
+
+  int mode = int(floor(uRenderMode + 0.5));
+  if (mode == 1) discard; // Pure tissue realism hides sparkle constellation
+
+  float d = length(gl_PointCoord - vec2(0.5)) * 2.0;
+  if (d > 1.0) discard;
+  float core = exp(-d * d * 8.5);
+  float halo = exp(-d * d * 2.4) * 0.42;
+
+  vec3 starCol = toLinear(vec3(0.45, 0.92, 1.0));
+  vec3 altCol  = toLinear(vec3(0.84, 0.72, 1.0));
+  float modeAlpha = 0.68;
+
+  if (mode == 4) {
+    // Aurelia: crisp warm champagne-gold synaptic starlight + sapphire glints
+    starCol = toLinear(vec3(1.00, 0.88, 0.52));
+    altCol  = toLinear(vec3(0.46, 0.80, 1.00));
+    modeAlpha = 0.80;
+  } else if (mode == 2) {
+    modeAlpha = 0.18;
+  } else if (mode == 3) {
+    starCol = toLinear(vec3(0.32, 0.92, 1.00));
+    altCol  = toLinear(vec3(0.68, 0.48, 1.00));
+    modeAlpha = 0.62;
+  }
+
+  vec3 base = mix(starCol, altCol, smoothstep(0.68, 0.94, vSeed));
+  vec3 col = mix(base, mix(uPathwayColor, toLinear(vec3(1.0, 0.95, 0.76)), 0.45), vActivity * 0.85);
+  col *= (0.65 + 0.85 * core + 0.75 * vActivity);
+
+  float alpha = clamp((core + halo) * vTwinkle * modeAlpha * (1.0 + vActivity * 0.9) * uFade, 0.0, 1.0);
+  if (alpha < 0.01) discard;
+  gl_FragColor = vec4(col, alpha);
+}
+`;
 
 const OVERLAY_MODE_INT: Record<OverlayMode, number> = {
   none: 0,
@@ -190,6 +296,8 @@ export class MacroBrainScene implements SceneController {
   private subcorticalById = new Map<string, SubcorticalMeshHandle>();
   private tractography: TractographyResult | null = null;
   private vasculature: VasculatureResult | null = null;
+  private constellation: THREE.Points | null = null;
+  private constellationMat: THREE.ShaderMaterial | null = null;
 
   private placeholderGroup = new THREE.Group();
   private placeholderMats: THREE.Material[] = [];
@@ -331,6 +439,9 @@ export class MacroBrainScene implements SceneController {
       );
       this.group.add(this.vasculature.group);
 
+      // Build ~1,100-node Cortical Synaptic Constellation starlight field along gyral crowns
+      this.buildConstellation(lh, rh);
+
       this.isReady = true;
     } catch (err) {
       if (this.disposed) return;
@@ -430,6 +541,101 @@ export class MacroBrainScene implements SceneController {
       inflatedNormals,
       regionIds,
     };
+  }
+
+  private buildConstellation(lh: HemisphereBundle, rh: HemisphereBundle): void {
+    const targetPerHemi = 550;
+    const pList: number[] = [];
+    const infList: number[] = [];
+    const rList: number[] = [];
+    const hList: number[] = [];
+    const seedList: number[] = [];
+    const sizeList: number[] = [];
+
+    let rngState = 90210;
+    const rand = (): number => {
+      rngState = (rngState * 1664525 + 1013904223) >>> 0;
+      return rngState / 4294967296;
+    };
+
+    for (const h of [lh, rh]) {
+      const sulcAttr = h.geometry.getAttribute('aSulc') as THREE.BufferAttribute;
+      const sulcArr = sulcAttr.array as Uint8Array;
+      const candidates: number[] = [];
+      for (let i = 0; i < sulcArr.length; i++) {
+        // Sample exposed gyral crown vertices (sulc < 0.35 -> < 90 in uint8)
+        if (sulcArr[i] < 90 && h.regionIds[i] !== 0) {
+          candidates.push(i);
+        }
+      }
+      if (candidates.length === 0) continue;
+
+      const step = Math.max(1, candidates.length / targetPerHemi);
+      for (let k = 0; k < targetPerHemi; k++) {
+        const idx = candidates[Math.min(candidates.length - 1, Math.floor(k * step + rand() * step * 0.65))];
+        // Offset infinitesimally outward along pial normal so sparkles float cleanly on ridges
+        const nx = h.pialNormals[idx * 3] / 127;
+        const ny = h.pialNormals[idx * 3 + 1] / 127;
+        const nz = h.pialNormals[idx * 3 + 2] / 127;
+        const lift = 0.04 + rand() * 0.08;
+        pList.push(
+          h.pialPositions[idx * 3] + nx * lift,
+          h.pialPositions[idx * 3 + 1] + ny * lift,
+          h.pialPositions[idx * 3 + 2] + nz * lift,
+        );
+        const inx = h.inflatedNormals[idx * 3] / 127;
+        const iny = h.inflatedNormals[idx * 3 + 1] / 127;
+        const inz = h.inflatedNormals[idx * 3 + 2] / 127;
+        infList.push(
+          h.inflatedPositions[idx * 3] + inx * lift,
+          h.inflatedPositions[idx * 3 + 1] + iny * lift,
+          h.inflatedPositions[idx * 3 + 2] + inz * lift,
+        );
+        rList.push(h.regionIds[idx]);
+        hList.push(h.sign);
+        seedList.push(rand());
+        sizeList.push(1.8 + Math.pow(rand(), 2.2) * 3.8);
+      }
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pList, 3));
+    geo.setAttribute('aInflatedPos', new THREE.Float32BufferAttribute(infList, 3));
+    geo.setAttribute('aRegionId', new THREE.Float32BufferAttribute(rList, 1));
+    geo.setAttribute('aHemiSign', new THREE.Float32BufferAttribute(hList, 1));
+    geo.setAttribute('aSeed', new THREE.Float32BufferAttribute(seedList, 1));
+    geo.setAttribute('aSize', new THREE.Float32BufferAttribute(sizeList, 1));
+    geo.computeBoundingSphere();
+
+    const actArr = new Array<number>(MAX_CORTICAL_REGIONS).fill(0);
+    const mat = new THREE.ShaderMaterial({
+      vertexShader: CONSTELLATION_VERTEX_SHADER,
+      fragmentShader: CONSTELLATION_FRAGMENT_SHADER,
+      uniforms: {
+        uInflate: { value: 0 },
+        uExplode: { value: 0 },
+        uTime: { value: 0 },
+        uRegionActivity: { value: actArr },
+        uPixelRatio: { value: Math.min(typeof window !== 'undefined' ? window.devicePixelRatio : 1, 2) },
+        uRenderMode: { value: 0 },
+        uFade: { value: 0 },
+        uPathwayColor: { value: new THREE.Color('#47e6ff') },
+        uClipPlanes: { value: new THREE.Vector3(999, 999, 999) },
+        uClipEnabled: { value: new THREE.Vector3(0, 0, 0) },
+      },
+      transparent: true,
+      depthWrite: false,
+      depthTest: true,
+      blending: THREE.AdditiveBlending,
+    });
+
+    const pts = new THREE.Points(geo, mat);
+    pts.name = 'cortical_constellation';
+    pts.renderOrder = 12;
+    pts.frustumCulled = false;
+    this.constellation = pts;
+    this.constellationMat = mat;
+    this.group.add(pts);
   }
 
   private buildSubcorticalMesh(
@@ -708,11 +914,30 @@ export class MacroBrainScene implements SceneController {
       u.uPathwayColor.value.copy(this.pathwayColor);
       u.uFade.value = effFade * (s.category === 'cerebellum' || s.category === 'brainstem' ? 1 : inflateSubFade);
 
-      const needSubTrans = s.category === 'ventricles' || renderModeInt === 3 || effFade < 0.99;
-      if (s.material.transparent !== needSubTrans) {
+      const isGemMode = renderModeInt === 0 || renderModeInt === 4;
+      const isTranslucentCore = s.id === 'corpus_callosum' || s.id === 'fornix';
+      const needSubTrans =
+        s.category === 'ventricles' ||
+        renderModeInt === 3 ||
+        (isGemMode && (s.category === 'subcortical' || isTranslucentCore)) ||
+        effFade < 0.99;
+      const wantDepthWrite =
+        !needSubTrans ||
+        (s.category !== 'ventricles' &&
+          renderModeInt !== 3 &&
+          !isTranslucentCore &&
+          effFade >= 0.99);
+      if (s.material.transparent !== needSubTrans || s.material.depthWrite !== wantDepthWrite) {
         s.material.transparent = needSubTrans;
-        s.material.depthWrite = !needSubTrans || (s.category !== 'ventricles' && renderModeInt !== 3 && effFade >= 0.99);
+        s.material.depthWrite = wantDepthWrite;
         s.material.needsUpdate = true;
+      }
+      // Draw translucent corpus callosum/fornix at renderOrder 5 (before tracts=6)
+      // so spun-gold & DTI fibers shimmer visibly through the commissural glass arch!
+      if (isTranslucentCore && (isGemMode || renderModeInt === 3)) {
+        s.mesh.renderOrder = 5;
+      } else {
+        s.mesh.renderOrder = s.category === 'ventricles' ? 5 : 4;
       }
     }
 
@@ -743,6 +968,27 @@ export class MacroBrainScene implements SceneController {
         this.smoothExplode,
         this.smoothInflate,
       );
+    }
+
+    // Update Cortical Synaptic Constellation sparkle field
+    if (this.constellation && this.constellationMat) {
+      this.constellation.visible =
+        renderModeInt !== 1 &&
+        (state.layers.cortexLH || state.layers.cortexRH) &&
+        effFade > 0.01;
+      const cu = this.constellationMat.uniforms;
+      cu.uInflate.value = this.smoothInflate;
+      cu.uExplode.value = this.smoothExplode;
+      cu.uTime.value = elapsed;
+      cu.uRenderMode.value = renderModeInt;
+      cu.uFade.value = effFade;
+      cu.uPathwayColor.value.copy(this.pathwayColor);
+      cu.uClipPlanes.value.copy(this.clipPlanesVec);
+      cu.uClipEnabled.value.copy(this.clipEnabledVec);
+      const act = cu.uRegionActivity.value as number[];
+      for (let i = 0; i < MAX_CORTICAL_REGIONS; i++) {
+        act[i] = this.smoothRegionActivity[i];
+      }
     }
   }
 
@@ -1033,6 +1279,15 @@ export class MacroBrainScene implements SceneController {
     if (this.vasculature) {
       this.vasculature.dispose();
       this.vasculature = null;
+    }
+
+    if (this.constellation) {
+      this.constellation.geometry.dispose();
+      this.constellation = null;
+    }
+    if (this.constellationMat) {
+      this.constellationMat.dispose();
+      this.constellationMat = null;
     }
 
     this.placeholderGroup.traverse((obj) => {

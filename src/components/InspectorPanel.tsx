@@ -12,6 +12,7 @@ import {
 import type {
   AnatomicalStructure,
   BrainAppState,
+  RenderMode,
   ScaleLevel,
 } from '../types/brain';
 import {
@@ -24,6 +25,7 @@ import { EEGMonitor } from './EEGMonitor';
 
 export interface InspectorPanelProps {
   state: BrainAppState;
+  renderMode?: RenderMode;
   onSelectStructure: (id: string) => void;
   onCloseSelection: () => void;
   onDiveToScale: (level: ScaleLevel, regionId?: string) => void;
@@ -42,6 +44,7 @@ function resolveStructure(id: string | null): AnatomicalStructure | null {
 
 export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   state,
+  renderMode,
   onSelectStructure,
   onCloseSelection,
   onDiveToScale,
@@ -49,6 +52,9 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   onStepPathway,
 }) => {
   const [eegOpen, setEegOpen] = useState(true);
+  const isAurelia = (renderMode ?? state.renderMode) === 'aurelia';
+  const accent = isAurelia ? '#f6c96e' : 'var(--accent-cyan)';
+  const accentRgb = isAurelia ? '246, 201, 110' : '92, 225, 230';
 
   const structure = useMemo(
     () => resolveStructure(state.selectedStructureId),
@@ -361,9 +367,9 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                       padding: '1.5px 6px',
                       borderRadius: 999,
                       fontSize: 9.5,
-                      color: 'var(--accent-cyan)',
-                      background: 'rgba(92,225,230,0.1)',
-                      border: '1px solid rgba(92,225,230,0.28)',
+                      color: accent,
+                      background: `rgba(${accentRgb}, 0.11)`,
+                      border: `1px solid rgba(${accentRgb}, 0.32)`,
                     }}
                   >
                     {ba}
@@ -586,6 +592,15 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                   fontSize: 12,
                   fontWeight: 600,
                   justifyContent: 'center',
+                  ...(isAurelia
+                    ? {
+                        background:
+                          'linear-gradient(135deg, rgba(246,201,110,0.26), rgba(217,138,60,0.20))',
+                        borderColor: 'rgba(246,201,110,0.52)',
+                        color: '#fff6d8',
+                        boxShadow: '0 0 22px rgba(246,201,110,0.20)',
+                      }
+                    : {}),
                 }}
               >
                 <span>{diveCTA.label}</span>

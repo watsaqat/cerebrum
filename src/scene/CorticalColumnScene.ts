@@ -13,37 +13,41 @@ interface LayerDef {
   yMax: number;
   color: string;
   accentHex: number;
+  depthUm: string;
 }
 
-const COLUMN_W = 4.8;
-const COLUMN_H = 7.2;
-const COLUMN_D = 4.8;
+const COLUMN_RADIUS = 2.48;
 const HERO_POS = new THREE.Vector3(0, -1.2, 0);
 
 const LAYER_DEFS: readonly LayerDef[] = [
-  { id: 'layer_1', name: 'Layer I — Molecular', yMin: 2.85, yMax: 3.6, color: '#93c5fd', accentHex: 0x93c5fd },
-  { id: 'layer_2', name: 'Layer II — External Granular', yMin: 2.05, yMax: 2.85, color: '#a5b4fc', accentHex: 0xa5b4fc },
-  { id: 'layer_3', name: 'Layer III — External Pyramidal', yMin: 0.8, yMax: 2.05, color: '#c4b5fd', accentHex: 0xc4b5fd },
-  { id: 'layer_4', name: 'Layer IV — Internal Granular', yMin: -0.1, yMax: 0.8, color: '#fbbf24', accentHex: 0xfbbf24 },
-  { id: 'layer_5', name: 'Layer V — Internal Pyramidal', yMin: -1.55, yMax: -0.1, color: '#fb923c', accentHex: 0xfb923c },
-  { id: 'layer_6', name: 'Layer VI — Multiform', yMin: -2.65, yMax: -1.55, color: '#38bdf8', accentHex: 0x38bdf8 },
+  { id: 'layer_1', name: 'Layer I — Molecular', yMin: 2.85, yMax: 3.6, color: '#93c5fd', accentHex: 0x7dd3fc, depthUm: '250 µm' },
+  { id: 'layer_2', name: 'Layer II — External Granular', yMin: 2.05, yMax: 2.85, color: '#818cf8', accentHex: 0x818cf8, depthUm: '550 µm' },
+  { id: 'layer_3', name: 'Layer III — External Pyramidal', yMin: 0.8, yMax: 2.05, color: '#c084fc', accentHex: 0xc084fc, depthUm: '1050 µm' },
+  { id: 'layer_4', name: 'Layer IV — Internal Granular', yMin: -0.1, yMax: 0.8, color: '#fbbf24', accentHex: 0xfbbf24, depthUm: '1400 µm' },
+  { id: 'layer_5', name: 'Layer V — Internal Pyramidal', yMin: -1.55, yMax: -0.1, color: '#fb7185', accentHex: 0xfb7185, depthUm: '1950 µm' },
+  { id: 'layer_6', name: 'Layer VI — Multiform', yMin: -2.65, yMax: -1.55, color: '#2dd4bf', accentHex: 0x2dd4bf, depthUm: '2400 µm' },
 ];
 
 interface LayerVisual {
   def: LayerDef;
   hitMesh: THREE.Mesh;
   slabMat: THREE.MeshBasicMaterial;
-  rimMat: THREE.LineBasicMaterial;
-  planeMat: THREE.MeshBasicMaterial;
+  sheetUniforms: {
+    uTime: { value: number };
+    uFade: { value: number };
+    uHighlight: { value: number };
+    uColor: { value: THREE.Color };
+  };
   flash: number;
 }
 
-interface PulseParticle {
+interface CometPulse {
   curve: THREE.CatmullRomCurve3;
   speed: number;
   phase: number;
   color: THREE.Color;
-  size: number;
+  length: number;
+  radius: number;
   layerTrigger?: string;
 }
 
@@ -62,35 +66,101 @@ function createSeededRandom(seed: number): () => number {
 }
 
 function buildPyramidalSomaGeometry(): THREE.BufferGeometry {
-  // Teardrop / pyramidal soma pointing upward (+Y)
   const pts: THREE.Vector2[] = [
-    new THREE.Vector2(0.0, -0.11),
-    new THREE.Vector2(0.075, -0.095),
-    new THREE.Vector2(0.095, -0.03),
-    new THREE.Vector2(0.068, 0.05),
-    new THREE.Vector2(0.032, 0.11),
-    new THREE.Vector2(0.0, 0.145),
+    new THREE.Vector2(0.0, -0.12),
+    new THREE.Vector2(0.072, -0.1),
+    new THREE.Vector2(0.098, -0.032),
+    new THREE.Vector2(0.07, 0.048),
+    new THREE.Vector2(0.03, 0.115),
+    new THREE.Vector2(0.0, 0.155),
   ];
-  const geo = new THREE.LatheGeometry(pts, 10);
+  const geo = new THREE.LatheGeometry(pts, 14);
   geo.computeVertexNormals();
   return geo;
 }
 
 function buildBiconcaveRBCGeometry(): THREE.BufferGeometry {
   const pts: THREE.Vector2[] = [
-    new THREE.Vector2(0.0, 0.012),
-    new THREE.Vector2(0.03, 0.015),
-    new THREE.Vector2(0.058, 0.028),
-    new THREE.Vector2(0.076, 0.018),
-    new THREE.Vector2(0.079, 0.0),
-    new THREE.Vector2(0.076, -0.018),
-    new THREE.Vector2(0.058, -0.028),
-    new THREE.Vector2(0.03, -0.015),
-    new THREE.Vector2(0.0, -0.012),
+    new THREE.Vector2(0.0, 0.011),
+    new THREE.Vector2(0.03, 0.014),
+    new THREE.Vector2(0.056, 0.026),
+    new THREE.Vector2(0.074, 0.017),
+    new THREE.Vector2(0.078, 0.0),
+    new THREE.Vector2(0.074, -0.017),
+    new THREE.Vector2(0.056, -0.026),
+    new THREE.Vector2(0.03, -0.014),
+    new THREE.Vector2(0.0, -0.011),
   ];
   const geo = new THREE.LatheGeometry(pts, 14);
   geo.computeVertexNormals();
   return geo;
+}
+
+function buildCometGeometry(): THREE.BufferGeometry {
+  // Teardrop comet pointing along +Y (bright head at +0.5, fading tail at -0.5)
+  const pts: THREE.Vector2[] = [
+    new THREE.Vector2(0.0, -0.5),
+    new THREE.Vector2(0.012, -0.35),
+    new THREE.Vector2(0.032, -0.1),
+    new THREE.Vector2(0.062, 0.16),
+    new THREE.Vector2(0.078, 0.34),
+    new THREE.Vector2(0.052, 0.455),
+    new THREE.Vector2(0.0, 0.5),
+  ];
+  const geo = new THREE.LatheGeometry(pts, 10);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * Append a curved tapered ribbon-tube into flat arrays for efficient single-draw-call rendering
+ * of 100+ gracefully arching organic dendrites and forked willow canopy tufts.
+ */
+function appendTaperedSpline(
+  positions: number[],
+  normals: number[],
+  colors: number[],
+  indices: number[],
+  curve: THREE.CatmullRomCurve3,
+  rStart: number,
+  rEnd: number,
+  cStart: THREE.Color,
+  cEnd: THREE.Color,
+  tubularSegs: number,
+  radialSegs = 5,
+): void {
+  const baseVert = positions.length / 3;
+  const frames = curve.computeFrenetFrames(tubularSegs, false);
+  const pt = new THREE.Vector3();
+  const n = new THREE.Vector3();
+  const col = new THREE.Color();
+
+  for (let i = 0; i <= tubularSegs; i++) {
+    const u = i / tubularSegs;
+    curve.getPointAt(u, pt);
+    const r = THREE.MathUtils.lerp(rStart, rEnd, Math.pow(u, 0.8));
+    col.lerpColors(cStart, cEnd, u);
+    const N = frames.normals[i];
+    const B = frames.binormals[i];
+    for (let j = 0; j < radialSegs; j++) {
+      const ang = (j / radialSegs) * Math.PI * 2;
+      n.copy(N).multiplyScalar(Math.cos(ang)).addScaledVector(B, Math.sin(ang)).normalize();
+      positions.push(pt.x + n.x * r, pt.y + n.y * r, pt.z + n.z * r);
+      normals.push(n.x, n.y, n.z);
+      colors.push(col.r, col.g, col.b);
+    }
+  }
+
+  for (let i = 0; i < tubularSegs; i++) {
+    for (let j = 0; j < radialSegs; j++) {
+      const jn = (j + 1) % radialSegs;
+      const a = baseVert + i * radialSegs + j;
+      const b = baseVert + (i + 1) * radialSegs + j;
+      const c = baseVert + (i + 1) * radialSegs + jn;
+      const d = baseVert + i * radialSegs + jn;
+      indices.push(a, b, d, b, c, d);
+    }
+  }
 }
 
 export class CorticalColumnScene implements SceneController {
@@ -101,15 +171,14 @@ export class CorticalColumnScene implements SceneController {
   private readonly fadeEntries: FadeEntry[] = [];
   private readonly layerVisuals = new Map<string, LayerVisual>();
 
-  private readonly pulseParticles: PulseParticle[] = [];
-  private pulseMesh!: THREE.InstancedMesh;
+  private readonly cometPulses: CometPulse[] = [];
+  private cometMesh!: THREE.InstancedMesh;
   private rbcMesh!: THREE.InstancedMesh;
   private rbcCurve!: THREE.CatmullRomCurve3;
   private readonly rbcCount = 24;
 
   private beaconRingOuter!: THREE.Mesh;
   private beaconRingInner!: THREE.Mesh;
-  private heroSomaMat!: THREE.MeshPhysicalMaterial;
   private fadeAlpha = 1;
 
   private readonly dummy = new THREE.Object3D();
@@ -118,27 +187,32 @@ export class CorticalColumnScene implements SceneController {
   private readonly tmpColor = new THREE.Color();
   private readonly upVec = new THREE.Vector3(0, 1, 0);
 
-  private readonly glassUniforms = {
+  private readonly sharedUniforms = {
     uFade: { value: 1.0 },
     uTime: { value: 0.0 },
-    uColor: { value: new THREE.Color(0x6fb4ff) },
+  };
+  private readonly heroSomaUniforms = {
+    uFade: { value: 1.0 },
+    uTime: { value: 0.0 },
+    uPulse: { value: 0.0 },
   };
 
   constructor() {
     this.group.name = 'CorticalColumnScene';
     const rand = createSeededRandom(42071);
 
-    this.buildTissueVolumeAndLayers();
+    this.buildLaserSheetStrata();
     this.buildHeroL5PyramidalNeuron();
-    this.buildCellPopulations(rand);
+    this.buildBrainbowCellPopulations(rand);
     this.buildMicroCapillaryAndAstrocytes(rand);
     this.buildWhiteMatterAndThalamocorticalAfferents(rand);
-    this.buildMicrocircuitPulses(rand);
+    this.buildSynapticPuncta(rand);
+    this.buildCometMicrocircuitPulses(rand);
   }
 
-  private registerMat<T extends THREE.Material>(mat: T, baseOpacity: number): T {
+  private registerMat<T extends THREE.Material>(mat: T, baseOpacity: number, isShader = false): T {
     this.disposables.push(mat);
-    this.fadeEntries.push({ mat, baseOpacity });
+    this.fadeEntries.push({ mat, baseOpacity, isShader });
     return mat;
   }
 
@@ -147,116 +221,206 @@ export class CorticalColumnScene implements SceneController {
     return geo;
   }
 
-  private buildTissueVolumeAndLayers(): void {
-    // Translucent glass prism volume enclosing the 6-layer minicolumn
-    const boxGeo = this.registerGeo(new THREE.BoxGeometry(COLUMN_W, COLUMN_H, COLUMN_D));
-    const glassShader = new THREE.ShaderMaterial({
-      uniforms: this.glassUniforms,
-      vertexShader: /* glsl */ `
-        varying vec3 vNormalW;
-        varying vec3 vViewDir;
-        varying vec3 vLocalPos;
-        void main() {
-          vLocalPos = position;
-          vec4 wp = modelMatrix * vec4(position, 1.0);
-          vNormalW = normalize(mat3(modelMatrix) * normal);
-          vViewDir = normalize(cameraPosition - wp.xyz);
-          gl_Position = projectionMatrix * viewMatrix * wp;
-        }
-      `,
-      fragmentShader: /* glsl */ `
-        uniform float uFade;
-        uniform float uTime;
-        uniform vec3 uColor;
-        varying vec3 vNormalW;
-        varying vec3 vViewDir;
-        varying vec3 vLocalPos;
-        void main() {
-          float ndv = abs(dot(normalize(vNormalW), normalize(vViewDir)));
-          float fresnel = pow(1.0 - ndv, 2.6);
-          float hGrad = smoothstep(-3.6, 3.6, vLocalPos.y);
-          vec3 tint = mix(vec3(0.08, 0.14, 0.28), uColor, hGrad * 0.6 + 0.15);
-          float shimmer = 0.92 + 0.08 * sin(vLocalPos.y * 5.0 - uTime * 0.8);
-          float alpha = (0.045 + 0.19 * fresnel) * shimmer * uFade;
-          gl_FragColor = vec4(tint * (0.75 + 0.85 * fresnel), alpha);
-        }
-      `,
-      transparent: true,
-      depthWrite: false,
-      side: THREE.FrontSide,
-    });
-    this.disposables.push(glassShader);
-    this.fadeEntries.push({ mat: glassShader, baseOpacity: 1, isShader: true });
-
-    const volumeMesh = new THREE.Mesh(boxGeo, glassShader);
-    volumeMesh.renderOrder = 2;
-    this.group.add(volumeMesh);
-
-    // Delicate architectural wireframe outline of the column
-    const edgeGeo = this.registerGeo(new THREE.EdgesGeometry(boxGeo));
-    const edgeMat = this.registerMat(
-      new THREE.LineBasicMaterial({
-        color: 0x7dd3fc,
+  private createConfocalSomaShader(fallbackHex: number, rimBoost = 1.15): THREE.ShaderMaterial {
+    return this.registerMat(
+      new THREE.ShaderMaterial({
+        uniforms: {
+          uFade: this.sharedUniforms.uFade,
+          uTime: this.sharedUniforms.uTime,
+          uFallbackColor: { value: new THREE.Color(fallbackHex) },
+          uRimBoost: { value: rimBoost },
+        },
+        vertexShader: /* glsl */ `
+          varying vec3 vNormalW;
+          varying vec3 vViewDir;
+          varying vec3 vCol;
+          varying vec3 vWorldPos;
+          uniform vec3 uFallbackColor;
+          void main() {
+            #ifdef USE_INSTANCING
+              vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
+              vNormalW = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);
+            #else
+              vec4 wp = modelMatrix * vec4(position, 1.0);
+              vNormalW = normalize(mat3(modelMatrix) * normal);
+            #endif
+            #ifdef USE_INSTANCING_COLOR
+              vCol = instanceColor;
+            #else
+              vCol = uFallbackColor;
+            #endif
+            vWorldPos = wp.xyz;
+            vViewDir = normalize(cameraPosition - wp.xyz);
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uFade;
+          uniform float uTime;
+          uniform float uRimBoost;
+          varying vec3 vNormalW;
+          varying vec3 vViewDir;
+          varying vec3 vCol;
+          varying vec3 vWorldPos;
+          void main() {
+            float ndv = abs(dot(normalize(vNormalW), normalize(vViewDir)));
+            float fresnel = pow(1.0 - ndv, 1.85);
+            float shimmer = 0.88 + 0.12 * sin(uTime * 1.9 + vWorldPos.x * 2.5 + vWorldPos.y * 1.8);
+            vec3 core = vCol * 0.18;
+            vec3 rim = mix(vCol, vec3(1.0, 0.96, 0.90), 0.35) * uRimBoost;
+            vec3 col = mix(core, rim, fresnel * 0.88 + 0.12) * shimmer;
+            // Nucleus pinpoint inner bioluminescence
+            col += vCol * pow(ndv, 3.8) * 0.45;
+            float alpha = (0.34 + 0.58 * fresnel) * uFade;
+            gl_FragColor = vec4(col, alpha);
+          }
+        `,
         transparent: true,
-        opacity: 0.22,
         depthWrite: false,
       }),
-      0.22,
+      1.0,
+      true,
     );
-    this.group.add(new THREE.LineSegments(edgeGeo, edgeMat));
+  }
 
-    // White matter subcortical floor slab (-3.6 to -2.65)
-    const wmGeo = this.registerGeo(new THREE.BoxGeometry(COLUMN_W - 0.06, 0.92, COLUMN_D - 0.06));
-    const wmMat = this.registerMat(
-      new THREE.MeshPhysicalMaterial({
-        color: 0x1e2b45,
-        emissive: 0x0c223f,
-        emissiveIntensity: 0.55,
-        roughness: 0.55,
-        metalness: 0.05,
+  private buildLaserSheetStrata(): void {
+    // Minimal vertical glass edge hairlines at the 4 outer corners only (no boxy cube!)
+    const cornerPositions = [
+      [-COLUMN_RADIUS, -COLUMN_RADIUS],
+      [COLUMN_RADIUS, -COLUMN_RADIUS],
+      [COLUMN_RADIUS, COLUMN_RADIUS],
+      [-COLUMN_RADIUS, COLUMN_RADIUS],
+    ];
+    const spineMat = this.registerMat(
+      new THREE.ShaderMaterial({
+        uniforms: { uFade: this.sharedUniforms.uFade },
+        vertexShader: /* glsl */ `
+          varying float vY;
+          void main() {
+            vY = position.y;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uFade;
+          varying float vY;
+          void main() {
+            float fadeEnd = smoothstep(-3.65, -2.5, vY) * (1.0 - smoothstep(2.9, 3.7, vY));
+            gl_FragColor = vec4(vec3(0.32, 0.62, 0.95), 0.24 * fadeEnd * uFade);
+          }
+        `,
+        transparent: true,
+        depthWrite: false,
+      }),
+      1.0,
+      true,
+    );
+    for (const [cx, cz] of cornerPositions) {
+      const geo = this.registerGeo(
+        new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(cx, -3.62, cz),
+          new THREE.Vector3(cx, 3.65, cz),
+        ]),
+      );
+      this.group.add(new THREE.Line(geo, spineMat));
+    }
+
+    // Subtle 0 -> 2400 um caliper depth tick marks on front-right spine
+    const tickPts: THREE.Vector3[] = [];
+    for (let i = 0; i <= 12; i++) {
+      const ty = THREE.MathUtils.lerp(3.6, -2.65, i / 12);
+      const len = i % 2 === 0 ? 0.22 : 0.11;
+      tickPts.push(new THREE.Vector3(COLUMN_RADIUS, ty, COLUMN_RADIUS));
+      tickPts.push(new THREE.Vector3(COLUMN_RADIUS + len, ty, COLUMN_RADIUS));
+    }
+    const tickGeo = this.registerGeo(new THREE.BufferGeometry().setFromPoints(tickPts));
+    const tickMat = this.registerMat(
+      new THREE.LineBasicMaterial({
+        color: 0x7dd3fc,
         transparent: true,
         opacity: 0.34,
         depthWrite: false,
       }),
       0.34,
     );
-    const wmMesh = new THREE.Mesh(wmGeo, wmMat);
-    wmMesh.position.y = -3.125;
-    this.group.add(wmMesh);
+    this.group.add(new THREE.LineSegments(tickGeo, tickMat));
 
-    // Pial top cap luminous film
-    const piaGeo = this.registerGeo(new THREE.PlaneGeometry(COLUMN_W - 0.04, COLUMN_D - 0.04));
-    const piaMat = this.registerMat(
-      new THREE.MeshBasicMaterial({
-        color: 0xbae6fd,
-        transparent: true,
-        opacity: 0.14,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-      }),
-      0.14,
-    );
-    const piaMesh = new THREE.Mesh(piaGeo, piaMat);
-    piaMesh.rotation.x = -Math.PI / 2;
-    piaMesh.position.y = 3.59;
-    this.group.add(piaMesh);
+    // Radial-fade gossamer confocal laser-sheet shader generator
+    const sheetGeo = this.registerGeo(new THREE.PlaneGeometry(6.0, 6.0));
+    const addLaserSheet = (
+      y: number,
+      accentHex: number,
+    ): {
+      uTime: { value: number };
+      uFade: { value: number };
+      uHighlight: { value: number };
+      uColor: { value: THREE.Color };
+    } => {
+      const uniforms = {
+        uTime: { value: 0 },
+        uFade: { value: 1 },
+        uHighlight: { value: 0 },
+        uColor: { value: new THREE.Color(accentHex) },
+      };
+      const mat = this.registerMat(
+        new THREE.ShaderMaterial({
+          uniforms,
+          vertexShader: /* glsl */ `
+            varying vec2 vUv;
+            void main() {
+              vUv = uv;
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+          `,
+          fragmentShader: /* glsl */ `
+            uniform float uTime;
+            uniform float uFade;
+            uniform float uHighlight;
+            uniform vec3 uColor;
+            varying vec2 vUv;
+            void main() {
+              vec2 p = vUv * 2.0 - 1.0;
+              float r = length(p);
+              float radial = 1.0 - smoothstep(0.30, 0.96, r);
+              float rings = 0.5 + 0.5 * sin(r * 22.0 - uTime * 1.15);
+              float caustic = 0.65 + 0.35 * sin(p.x * 7.5 + uTime * 0.6) * cos(p.y * 6.5 - uTime * 0.45);
+              float rim = smoothstep(0.72, 0.80, r) * (1.0 - smoothstep(0.80, 0.87, r));
+              float alpha = (radial * (0.042 + 0.025 * rings * caustic) + rim * (0.14 + uHighlight * 0.35) + radial * uHighlight * 0.16) * uFade;
+              vec3 col = uColor * (0.58 + 0.45 * caustic + uHighlight * 0.85);
+              gl_FragColor = vec4(col, alpha);
+            }
+          `,
+          transparent: true,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+          blending: THREE.AdditiveBlending,
+        }),
+        1.0,
+        true,
+      );
+      const plane = new THREE.Mesh(sheetGeo, mat);
+      plane.rotation.x = -Math.PI / 2;
+      plane.position.y = y;
+      this.group.add(plane);
+      return uniforms;
+    };
 
-    // Clickable layers I-VI with subtle separator planes + highlight rims
-    const sepGeo = this.registerGeo(new THREE.PlaneGeometry(COLUMN_W - 0.06, COLUMN_D - 0.06));
+    // Delicate pial surface laser veil
+    addLaserSheet(3.6, 0x93c5fd);
+
+    // Clickable layer volumes (invisible at rest so radial sheets dominate cleanly!)
     for (const def of LAYER_DEFS) {
       const h = def.yMax - def.yMin;
       const yMid = (def.yMin + def.yMax) * 0.5;
-
-      // Invisible/tinted clickable volumetric slab
-      const slabGeo = this.registerGeo(new THREE.BoxGeometry(COLUMN_W, h - 0.02, COLUMN_D));
+      const slabGeo = this.registerGeo(new THREE.BoxGeometry(4.6, h - 0.02, 4.6));
       const slabMat = this.registerMat(
         new THREE.MeshBasicMaterial({
           color: def.accentHex,
           transparent: true,
-          opacity: 0.02,
+          opacity: 0.0,
           depthWrite: false,
         }),
-        0.02,
+        0.0,
       );
       const hitMesh = new THREE.Mesh(slabGeo, slabMat);
       hitMesh.position.y = yMid;
@@ -264,51 +428,13 @@ export class CorticalColumnScene implements SceneController {
       this.group.add(hitMesh);
       this.pickables.push(hitMesh);
 
-      // Horizontal shimmering plane at bottom boundary of layer
-      const planeMat = this.registerMat(
-        new THREE.MeshBasicMaterial({
-          color: def.accentHex,
-          transparent: true,
-          opacity: 0.11,
-          side: THREE.DoubleSide,
-          depthWrite: false,
-          blending: THREE.AdditiveBlending,
-        }),
-        0.11,
-      );
-      const sepPlane = new THREE.Mesh(sepGeo, planeMat);
-      sepPlane.rotation.x = -Math.PI / 2;
-      sepPlane.position.y = def.yMin;
-      this.group.add(sepPlane);
-
-      // Layer boundary perimeter rectangle
-      const halfW = COLUMN_W * 0.5;
-      const halfD = COLUMN_D * 0.5;
-      const rimPts = [
-        new THREE.Vector3(-halfW, def.yMin, -halfD),
-        new THREE.Vector3(halfW, def.yMin, -halfD),
-        new THREE.Vector3(halfW, def.yMin, halfD),
-        new THREE.Vector3(-halfW, def.yMin, halfD),
-        new THREE.Vector3(-halfW, def.yMin, -halfD),
-      ];
-      const rimGeo = this.registerGeo(new THREE.BufferGeometry().setFromPoints(rimPts));
-      const rimMat = this.registerMat(
-        new THREE.LineBasicMaterial({
-          color: def.accentHex,
-          transparent: true,
-          opacity: 0.36,
-          depthWrite: false,
-        }),
-        0.36,
-      );
-      this.group.add(new THREE.Line(rimGeo, rimMat));
+      const sheetUniforms = addLaserSheet(def.yMin, def.accentHex);
 
       this.layerVisuals.set(def.id, {
         def,
         hitMesh,
         slabMat,
-        rimMat,
-        planeMat,
+        sheetUniforms,
         flash: 0,
       });
     }
@@ -318,207 +444,231 @@ export class CorticalColumnScene implements SceneController {
     const heroGroup = new THREE.Group();
     heroGroup.position.copy(HERO_POS);
 
-    // Sculpted glowing giant L5 pyramidal soma
-    const somaGeo = this.registerGeo(buildPyramidalSomaGeometry());
-    this.heroSomaMat = this.registerMat(
-      new THREE.MeshPhysicalMaterial({
-        color: 0xffedd5,
-        emissive: 0xf59e0b,
-        emissiveIntensity: 1.05,
-        roughness: 0.18,
-        metalness: 0.1,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.12,
+    // Radiant thin-film confocal hero L5 soma
+    const somaMat = this.registerMat(
+      new THREE.ShaderMaterial({
+        uniforms: this.heroSomaUniforms,
+        vertexShader: /* glsl */ `
+          varying vec3 vNormalW;
+          varying vec3 vViewDir;
+          void main() {
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vNormalW = normalize(mat3(modelMatrix) * normal);
+            vViewDir = normalize(cameraPosition - wp.xyz);
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uFade;
+          uniform float uTime;
+          uniform float uPulse;
+          varying vec3 vNormalW;
+          varying vec3 vViewDir;
+          void main() {
+            float ndv = abs(dot(normalize(vNormalW), normalize(vViewDir)));
+            float fresnel = pow(1.0 - ndv, 1.75);
+            vec3 gold = vec3(1.0, 0.72, 0.28);
+            vec3 rose = vec3(0.95, 0.42, 0.48);
+            vec3 core = vec3(0.42, 0.14, 0.08);
+            vec3 col = mix(core, mix(gold, rose, fresnel * 0.45), 0.25 + fresnel * 0.85);
+            col += vec3(1.0, 0.90, 0.62) * (pow(ndv, 3.0) * 0.42 + uPulse * 0.55);
+            gl_FragColor = vec4(col * (1.0 + uPulse * 0.35), (0.62 + 0.36 * fresnel) * uFade);
+          }
+        `,
         transparent: true,
-        opacity: 0.96,
+        depthWrite: false,
       }),
-      0.96,
+      1.0,
+      true,
     );
-    const heroSoma = new THREE.Mesh(somaGeo, this.heroSomaMat);
-    heroSoma.scale.set(2.35, 2.55, 2.35);
+    const heroSoma = new THREE.Mesh(this.registerGeo(buildPyramidalSomaGeometry()), somaMat);
+    heroSoma.scale.set(2.4, 2.65, 2.4);
     heroSoma.userData.structureId = 'layer_5';
     heroGroup.add(heroSoma);
     this.pickables.push(heroSoma);
 
-    const processMat = this.registerMat(
-      new THREE.MeshStandardMaterial({
-        color: 0xfde68a,
-        emissive: 0xd97706,
-        emissiveIntensity: 0.72,
-        roughness: 0.3,
-        transparent: true,
-        opacity: 0.94,
-      }),
-      0.94,
-    );
+    const posArr: number[] = [];
+    const norArr: number[] = [];
+    const colArr: number[] = [];
+    const idxArr: number[] = [];
+    const cGold = new THREE.Color(0xfbbf24);
+    const cRose = new THREE.Color(0xfda4af);
+    const cTip = new THREE.Color(0xfef3c7);
 
-    // Tall apical dendrite climbing cleanly from L5 (-1.2) all the way up to Layer I (+3.45)
+    // Gracefully S-curving apical dendrite climbing cleanly to Layer I willow canopy
     const apicalCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, 0.25, 0),
-      new THREE.Vector3(0.05, 1.35, -0.06),
-      new THREE.Vector3(-0.08, 2.65, 0.08),
-      new THREE.Vector3(0.02, 3.85, -0.03),
-      new THREE.Vector3(0.0, 4.45, 0.0),
+      new THREE.Vector3(0, 0.24, 0),
+      new THREE.Vector3(0.14, 1.38, -0.1),
+      new THREE.Vector3(-0.14, 2.68, 0.12),
+      new THREE.Vector3(0.08, 3.85, -0.06),
+      new THREE.Vector3(0.0, 4.48, 0.0),
     ]);
-    heroGroup.add(
-      new THREE.Mesh(this.registerGeo(new THREE.TubeGeometry(apicalCurve, 28, 0.042, 8, false)), processMat),
-    );
+    appendTaperedSpline(posArr, norArr, colArr, idxArr, apicalCurve, 0.052, 0.018, cGold, cTip, 30, 7);
 
-    // Lush Layer I apical tuft branches
-    const tuftAngles = [0.2, 1.3, 2.4, 3.7, 4.8, 5.7];
-    for (let i = 0; i < tuftAngles.length; i++) {
-      const a = tuftAngles[i];
-      const r = 0.75 + (i % 2) * 0.35;
-      const tuftCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(0, 4.05 + (i % 2) * 0.15, 0),
+    // Ethereal forked Layer I willow canopy
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + 0.22;
+      const r = 0.85 + (i % 2) * 0.42;
+      const tuft = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.02 * Math.cos(a), 3.98 + (i % 2) * 0.16, 0.02 * Math.sin(a)),
         new THREE.Vector3(Math.cos(a) * r * 0.55, 4.48, Math.sin(a) * r * 0.55),
-        new THREE.Vector3(Math.cos(a) * r, 4.65 + (i % 3) * 0.07, Math.sin(a) * r),
+        new THREE.Vector3(Math.cos(a + 0.18) * r, 4.62 + (i % 3) * 0.08, Math.sin(a + 0.18) * r),
       ]);
-      heroGroup.add(
-        new THREE.Mesh(this.registerGeo(new THREE.TubeGeometry(tuftCurve, 12, 0.018, 6, false)), processMat),
+      appendTaperedSpline(posArr, norArr, colArr, idxArr, tuft, 0.022, 0.006, cGold, cTip, 12, 5);
+      // Secondary weeping fork
+      const mid = tuft.getPointAt(0.55);
+      const tip2 = new THREE.Vector3(
+        mid.x + Math.cos(a - 0.55) * 0.48,
+        mid.y + 0.24,
+        mid.z + Math.sin(a - 0.55) * 0.48,
       );
+      appendTaperedSpline(posArr, norArr, colArr, idxArr, new THREE.CatmullRomCurve3([mid, tip2]), 0.012, 0.004, cRose, cTip, 6, 4);
     }
 
-    // Oblique apical collaterals in L3/L4
-    const obliqueHeights = [1.4, 1.9, 2.4, 2.9];
-    obliqueHeights.forEach((h, i) => {
-      const a = i * 1.6 + 0.5;
+    // Oblique collaterals
+    [1.42, 1.98, 2.52, 3.05].forEach((h, i) => {
+      const a = i * 1.58 + 0.55;
       const c = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(0, h, 0),
-        new THREE.Vector3(Math.cos(a) * 0.42, h + 0.18, Math.sin(a) * 0.42),
-        new THREE.Vector3(Math.cos(a) * 0.82, h + 0.34, Math.sin(a) * 0.82),
+        apicalCurve.getPointAt(h / 4.5),
+        new THREE.Vector3(Math.cos(a) * 0.48, h + 0.22, Math.sin(a) * 0.48),
+        new THREE.Vector3(Math.cos(a + 0.2) * 0.92, h + 0.4, Math.sin(a + 0.2) * 0.92),
       ]);
-      heroGroup.add(
-        new THREE.Mesh(this.registerGeo(new THREE.TubeGeometry(c, 10, 0.016, 6, false)), processMat),
-      );
+      appendTaperedSpline(posArr, norArr, colArr, idxArr, c, 0.018, 0.005, cRose, cTip, 10, 5);
     });
 
-    // Spreading basal dendrite skirt
+    // Spreading basal skirt
     for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2 + 0.25;
+      const a = (i / 6) * Math.PI * 2 + 0.28;
       const c = new THREE.CatmullRomCurve3([
         new THREE.Vector3(Math.cos(a) * 0.14, -0.14, Math.sin(a) * 0.14),
-        new THREE.Vector3(Math.cos(a) * 0.52, -0.35, Math.sin(a) * 0.52),
-        new THREE.Vector3(Math.cos(a) * 0.96, -0.58 - (i % 2) * 0.12, Math.sin(a) * 0.96),
+        new THREE.Vector3(Math.cos(a) * 0.56, -0.36, Math.sin(a) * 0.56),
+        new THREE.Vector3(Math.cos(a + 0.16) * 1.05, -0.62 - (i % 2) * 0.12, Math.sin(a + 0.16) * 1.05),
       ]);
-      heroGroup.add(
-        new THREE.Mesh(this.registerGeo(new THREE.TubeGeometry(c, 10, 0.021, 6, false)), processMat),
-      );
+      appendTaperedSpline(posArr, norArr, colArr, idxArr, c, 0.025, 0.006, cGold, cRose, 10, 5);
     }
 
-    // Descending axon plunging into subcortical white matter
+    const arborGeo = this.registerGeo(new THREE.BufferGeometry());
+    arborGeo.setAttribute('position', new THREE.Float32BufferAttribute(posArr, 3));
+    arborGeo.setAttribute('normal', new THREE.Float32BufferAttribute(norArr, 3));
+    arborGeo.setAttribute('color', new THREE.Float32BufferAttribute(colArr, 3));
+    arborGeo.setIndex(idxArr);
+    const arborMat = this.registerMat(
+      new THREE.MeshBasicMaterial({
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.85,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      }),
+      0.85,
+    );
+    heroGroup.add(new THREE.Mesh(arborGeo, arborMat));
+
+    // Descending glowing cyan-aquamarine axon
     const axonCurve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(0, -0.24, 0),
-      new THREE.Vector3(0.08, -1.05, -0.05),
-      new THREE.Vector3(0.24, -1.9, 0.08),
-      new THREE.Vector3(0.45, -2.35, 0.18),
+      new THREE.Vector3(0.1, -1.05, -0.06),
+      new THREE.Vector3(0.26, -1.9, 0.1),
+      new THREE.Vector3(0.48, -2.38, 0.2),
     ]);
     const axonMat = this.registerMat(
-      new THREE.MeshStandardMaterial({
-        color: 0x67e8f9,
-        emissive: 0x0ea5e9,
-        emissiveIntensity: 0.78,
-        roughness: 0.3,
+      new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
         transparent: true,
-        opacity: 0.92,
+        opacity: 0.82,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
       }),
-      0.92,
+      0.82,
     );
-    heroGroup.add(
-      new THREE.Mesh(this.registerGeo(new THREE.TubeGeometry(axonCurve, 18, 0.024, 7, false)), axonMat),
-    );
+    heroGroup.add(new THREE.Mesh(this.registerGeo(new THREE.TubeGeometry(axonCurve, 20, 0.024, 6, false)), axonMat));
 
-    // Subtle concentric dive-beacon rings orbiting the hero L5 neuron
-    const outerRingGeo = this.registerGeo(new THREE.TorusGeometry(0.62, 0.014, 8, 48));
+    // Ethereal dive beacon rings
+    const outerRingGeo = this.registerGeo(new THREE.TorusGeometry(0.66, 0.011, 8, 56));
     const outerRingMat = this.registerMat(
       new THREE.MeshBasicMaterial({
         color: 0xfde68a,
         transparent: true,
-        opacity: 0.65,
+        opacity: 0.56,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
       }),
-      0.65,
+      0.56,
     );
     this.beaconRingOuter = new THREE.Mesh(outerRingGeo, outerRingMat);
     this.beaconRingOuter.rotation.x = Math.PI / 2;
     heroGroup.add(this.beaconRingOuter);
 
-    const innerRingGeo = this.registerGeo(new THREE.TorusGeometry(0.42, 0.011, 8, 40));
+    const innerRingGeo = this.registerGeo(new THREE.TorusGeometry(0.44, 0.008, 8, 48));
     const innerRingMat = this.registerMat(
       new THREE.MeshBasicMaterial({
-        color: 0x38bdf8,
+        color: 0x22d3ee,
         transparent: true,
-        opacity: 0.55,
+        opacity: 0.48,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
       }),
-      0.55,
+      0.48,
     );
     this.beaconRingInner = new THREE.Mesh(innerRingGeo, innerRingMat);
-    this.beaconRingInner.rotation.x = Math.PI / 2 - 0.35;
+    this.beaconRingInner.rotation.x = Math.PI / 2 - 0.32;
     heroGroup.add(this.beaconRingInner);
 
     this.group.add(heroGroup);
   }
 
-  private buildCellPopulations(rand: () => number): void {
-    const halfSpan = 2.02;
+  private buildBrainbowCellPopulations(rand: () => number): void {
+    const halfSpan = 1.98;
+    const jewelPalette = [
+      0x38bdf8, // electric sapphire
+      0xa78bfa, // amethyst violet
+      0xf472b6, // rose magenta
+      0xfbbf24, // champagne gold
+      0x2dd4bf, // iridescent aquamarine
+    ];
 
-    // --- 1. Pyramidal Neurons (Layers II, III, V, VI) ---
     const pyrPlacements: Array<{ x: number; y: number; z: number; scale: number; topY: number; color: number }> = [];
     const layerSpecs = [
-      { count: 32, yMin: 2.12, yMax: 2.76, scale: 0.72, topY: 3.38, color: 0xa5b4fc },
-      { count: 34, yMin: 0.9, yMax: 1.96, scale: 0.92, topY: 3.45, color: 0xc4b5fd },
-      { count: 22, yMin: -1.42, yMax: -0.22, scale: 1.25, topY: 3.46, color: 0xfdba74 },
-      { count: 20, yMin: -2.52, yMax: -1.68, scale: 0.85, topY: 0.55, color: 0x7dd3fc },
+      { count: 30, yMin: 2.12, yMax: 2.75, scale: 0.72, topY: 3.44, palette: [0x38bdf8, 0x818cf8, 0x2dd4bf] },
+      { count: 34, yMin: 0.9, yMax: 1.96, scale: 0.94, topY: 3.5, palette: [0xa78bfa, 0xe879f9, 0x60a5fa] },
+      { count: 22, yMin: -1.42, yMax: -0.22, scale: 1.24, topY: 3.52, palette: [0xfb7185, 0xfbbf24, 0xfdba74] },
+      { count: 20, yMin: -2.52, yMax: -1.68, scale: 0.86, topY: 0.55, palette: [0x2dd4bf, 0x38bdf8, 0x818cf8] },
     ];
 
     for (const spec of layerSpecs) {
       for (let i = 0; i < spec.count; i++) {
-        let x = (rand() - 0.5) * 2 * halfSpan;
-        let z = (rand() - 0.5) * 2 * halfSpan;
+        // Soft cylindrical distribution matches radial laser sheets!
+        const ang = rand() * Math.PI * 2;
+        const rad = Math.sqrt(rand()) * halfSpan;
+        let x = Math.cos(ang) * rad;
+        let z = Math.sin(ang) * rad;
         const y = spec.yMin + rand() * (spec.yMax - spec.yMin);
-        // Keep central hero L5 neuron clear for silhouette clarity
         if (Math.hypot(x - HERO_POS.x, z - HERO_POS.z) < 0.72 && Math.abs(y - HERO_POS.y) < 0.95) {
-          x += x >= 0 ? 0.85 : -0.85;
+          x += x >= 0 ? 0.8 : -0.8;
           z += z >= 0 ? 0.45 : -0.45;
         }
-        pyrPlacements.push({ x, y, z, scale: spec.scale * (0.88 + rand() * 0.28), topY: spec.topY - rand() * 0.25, color: spec.color });
+        pyrPlacements.push({
+          x,
+          y,
+          z,
+          scale: spec.scale * (0.86 + rand() * 0.3),
+          topY: spec.topY - rand() * 0.25,
+          color: spec.palette[Math.floor(rand() * spec.palette.length)],
+        });
       }
     }
 
     const pyrSomaGeo = this.registerGeo(buildPyramidalSomaGeometry());
-    const pyrMat = this.registerMat(
-      new THREE.MeshStandardMaterial({
-        color: 0xffffff,
-        emissive: 0x3b2f63,
-        emissiveIntensity: 0.45,
-        roughness: 0.32,
-        metalness: 0.1,
-        transparent: true,
-        opacity: 0.9,
-      }),
-      0.9,
-    );
+    const pyrMat = this.createConfocalSomaShader(0xa78bfa, 1.18);
     const pyrSomas = new THREE.InstancedMesh(pyrSomaGeo, pyrMat, pyrPlacements.length);
-    pyrSomas.instanceMatrix.setUsage(THREE.StaticDrawUsage);
 
-    const shaftGeo = this.registerGeo(new THREE.CylinderGeometry(0.008, 0.02, 1, 5));
-    const shaftMat = this.registerMat(
-      new THREE.MeshBasicMaterial({
-        color: 0xffffff,
-        transparent: true,
-        opacity: 0.34,
-        depthWrite: false,
-      }),
-      0.34,
-    );
-    const pyrShafts = new THREE.InstancedMesh(shaftGeo, shaftMat, pyrPlacements.length);
-
-    // Subtle basal dendrite arms (2 cross legs per pyramid = 216 instanced twigs)
-    const twigGeo = this.registerGeo(new THREE.CylinderGeometry(0.006, 0.011, 0.42, 4));
-    const pyrTwigs = new THREE.InstancedMesh(twigGeo, shaftMat, pyrPlacements.length * 2);
+    // Build ONE merged geometry of gracefully curving organic apical splines + forked willow tufts!
+    const posArr: number[] = [];
+    const norArr: number[] = [];
+    const colArr: number[] = [];
+    const idxArr: number[] = [];
+    const cBase = new THREE.Color();
+    const cTip = new THREE.Color();
 
     pyrPlacements.forEach((p, idx) => {
       this.dummy.position.set(p.x, p.y, p.z);
@@ -529,387 +679,499 @@ export class CorticalColumnScene implements SceneController {
       this.tmpColor.setHex(p.color);
       pyrSomas.setColorAt(idx, this.tmpColor);
 
-      const len = Math.max(0.25, p.topY - p.y);
-      this.dummy.position.set(p.x, p.y + len * 0.5, p.z);
-      this.dummy.rotation.set(0, 0, 0);
-      this.dummy.scale.set(p.scale * 0.85, len, p.scale * 0.85);
-      this.dummy.updateMatrix();
-      pyrShafts.setMatrixAt(idx, this.dummy.matrix);
-      pyrShafts.setColorAt(idx, this.tmpColor);
+      const h = Math.max(0.45, p.topY - p.y);
+      const swayX = (rand() - 0.5) * 0.42;
+      const swayZ = (rand() - 0.5) * 0.42;
+      const spline = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(p.x, p.y + 0.08 * p.scale, p.z),
+        new THREE.Vector3(p.x + swayX * 0.45, p.y + h * 0.38, p.z - swayZ * 0.35),
+        new THREE.Vector3(p.x - swayX * 0.35, p.y + h * 0.72, p.z + swayZ * 0.45),
+        new THREE.Vector3(p.x + swayX * 0.2, p.topY, p.z + swayZ * 0.2),
+      ]);
+      cBase.setHex(p.color).multiplyScalar(0.55);
+      cTip.setHex(p.color).lerp(new THREE.Color(0xffffff), 0.32).multiplyScalar(0.75);
+      appendTaperedSpline(posArr, norArr, colArr, idxArr, spline, 0.015 * p.scale, 0.005 * p.scale, cBase, cTip, 8, 4);
 
-      for (let t = 0; t < 2; t++) {
-        const ang = rand() * Math.PI * 2;
-        this.dummy.position.set(
-          p.x + Math.cos(ang) * 0.14 * p.scale,
-          p.y - 0.11 * p.scale,
-          p.z + Math.sin(ang) * 0.14 * p.scale,
-        );
-        this.dummy.rotation.set(Math.sin(ang) * 0.95, ang, -Math.cos(ang) * 0.95);
-        this.dummy.scale.setScalar(p.scale);
-        this.dummy.updateMatrix();
-        pyrTwigs.setMatrixAt(idx * 2 + t, this.dummy.matrix);
-        pyrTwigs.setColorAt(idx * 2 + t, this.tmpColor);
+      // Forked willow canopy crown at Layer I for cells reaching near pia
+      if (p.topY > 3.0) {
+        const apex = spline.getPointAt(0.84);
+        for (let f = 0; f < 2; f++) {
+          const fa = rand() * Math.PI * 2;
+          const tip = new THREE.Vector3(
+            apex.x + Math.cos(fa) * (0.28 + rand() * 0.26),
+            p.topY + 0.08 + rand() * 0.12,
+            apex.z + Math.sin(fa) * (0.28 + rand() * 0.26),
+          );
+          appendTaperedSpline(posArr, norArr, colArr, idxArr, new THREE.CatmullRomCurve3([apex, tip]), 0.008 * p.scale, 0.003, cTip, cTip, 4, 4);
+        }
       }
     });
-    pyrSomas.instanceMatrix.needsUpdate = true;
-    pyrShafts.instanceMatrix.needsUpdate = true;
-    pyrTwigs.instanceMatrix.needsUpdate = true;
-    if (pyrSomas.instanceColor) pyrSomas.instanceColor.needsUpdate = true;
-    if (pyrShafts.instanceColor) pyrShafts.instanceColor.needsUpdate = true;
-    if (pyrTwigs.instanceColor) pyrTwigs.instanceColor.needsUpdate = true;
-    this.group.add(pyrSomas, pyrShafts, pyrTwigs);
 
-    // --- 2. Layer IV Spiny Stellate Cells (~36 warm golden spheres) ---
-    const stellateCount = 36;
-    const stellateGeo = this.registerGeo(new THREE.IcosahedronGeometry(0.068, 1));
-    const stellateMat = this.registerMat(
-      new THREE.MeshStandardMaterial({
-        color: 0xfde68a,
-        emissive: 0xf59e0b,
-        emissiveIntensity: 0.72,
-        roughness: 0.25,
+    pyrSomas.instanceMatrix.needsUpdate = true;
+    if (pyrSomas.instanceColor) pyrSomas.instanceColor.needsUpdate = true;
+    this.group.add(pyrSomas);
+
+    const arborGeo = this.registerGeo(new THREE.BufferGeometry());
+    arborGeo.setAttribute('position', new THREE.Float32BufferAttribute(posArr, 3));
+    arborGeo.setAttribute('normal', new THREE.Float32BufferAttribute(norArr, 3));
+    arborGeo.setAttribute('color', new THREE.Float32BufferAttribute(colArr, 3));
+    arborGeo.setIndex(idxArr);
+    const arborMat = this.registerMat(
+      new THREE.MeshBasicMaterial({
+        vertexColors: true,
         transparent: true,
-        opacity: 0.92,
+        opacity: 0.44,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
       }),
-      0.92,
+      0.44,
     );
+    this.group.add(new THREE.Mesh(arborGeo, arborMat));
+
+    // Layer IV Spiny Stellate Cells (champagne-gold confocal globes)
+    const stellateCount = 38;
+    const stellateGeo = this.registerGeo(new THREE.SphereGeometry(0.068, 12, 10));
+    const stellateMat = this.createConfocalSomaShader(0xfbbf24, 1.25);
     const stellates = new THREE.InstancedMesh(stellateGeo, stellateMat, stellateCount);
     for (let i = 0; i < stellateCount; i++) {
-      this.dummy.position.set(
-        (rand() - 0.5) * 2 * halfSpan,
-        -0.02 + rand() * 0.74,
-        (rand() - 0.5) * 2 * halfSpan,
-      );
-      this.dummy.rotation.set(rand() * 3, rand() * 3, rand() * 3);
-      this.dummy.scale.setScalar(0.8 + rand() * 0.5);
+      const a = rand() * Math.PI * 2;
+      const r = Math.sqrt(rand()) * 1.92;
+      this.dummy.position.set(Math.cos(a) * r, -0.04 + rand() * 0.78, Math.sin(a) * r);
+      this.dummy.rotation.set(0, 0, 0);
+      this.dummy.scale.setScalar(0.82 + rand() * 0.48);
       this.dummy.updateMatrix();
       stellates.setMatrixAt(i, this.dummy.matrix);
+      this.tmpColor.setHex(i % 3 === 0 ? 0xfde68a : 0xfbbf24);
+      stellates.setColorAt(i, this.tmpColor);
     }
     stellates.instanceMatrix.needsUpdate = true;
+    if (stellates.instanceColor) stellates.instanceColor.needsUpdate = true;
     this.group.add(stellates);
 
-    // --- 3. GABAergic Basket / Chandelier Interneurons (~26 cyan-violet glowing cells) ---
-    const interCount = 26;
-    const interGeo = this.registerGeo(new THREE.OctahedronGeometry(0.072, 1));
-    const interMat = this.registerMat(
-      new THREE.MeshStandardMaterial({
-        color: 0x67e8f9,
-        emissive: 0x06b6d4,
-        emissiveIntensity: 0.95,
-        roughness: 0.22,
-        transparent: true,
-        opacity: 0.92,
-      }),
-      0.92,
-    );
+    // GABAergic Basket / Chandelier Interneurons (cyan & rose-violet confocal jewels)
+    const interCount = 28;
+    const interGeo = this.registerGeo(new THREE.IcosahedronGeometry(0.072, 1));
+    const interMat = this.createConfocalSomaShader(0x22d3ee, 1.3);
     const interneurons = new THREE.InstancedMesh(interGeo, interMat, interCount);
     for (let i = 0; i < interCount; i++) {
-      this.dummy.position.set(
-        (rand() - 0.5) * 2 * halfSpan,
-        -2.2 + rand() * 5.05,
-        (rand() - 0.5) * 2 * halfSpan,
-      );
+      const a = rand() * Math.PI * 2;
+      const r = Math.sqrt(rand()) * 1.95;
+      this.dummy.position.set(Math.cos(a) * r, -2.2 + rand() * 5.05, Math.sin(a) * r);
       this.dummy.rotation.set(rand() * 2, rand() * 2, 0);
-      this.dummy.scale.setScalar(0.75 + rand() * 0.48);
+      this.dummy.scale.setScalar(0.75 + rand() * 0.5);
       this.dummy.updateMatrix();
       interneurons.setMatrixAt(i, this.dummy.matrix);
+      this.tmpColor.setHex(i % 2 === 0 ? 0x22d3ee : 0xe879f9);
+      interneurons.setColorAt(i, this.tmpColor);
     }
     interneurons.instanceMatrix.needsUpdate = true;
+    if (interneurons.instanceColor) interneurons.instanceColor.needsUpdate = true;
     this.group.add(interneurons);
 
-    // --- 4. Oligodendrocytes in Layer VI & White Matter (10 slate-cyan cells) ---
+    // Oligodendrocytes in Layer VI & White Matter
     const oligoCount = 10;
     const oligoGeo = this.registerGeo(new THREE.SphereGeometry(0.088, 12, 10));
-    const oligoMat = this.registerMat(
-      new THREE.MeshStandardMaterial({
-        color: 0xa5f3fc,
-        emissive: 0x0284c7,
-        emissiveIntensity: 0.65,
-        roughness: 0.35,
-        transparent: true,
-        opacity: 0.9,
-      }),
-      0.9,
-    );
+    const oligoMat = this.createConfocalSomaShader(0x7dd3fc, 1.15);
     const oligos = new THREE.InstancedMesh(oligoGeo, oligoMat, oligoCount);
     for (let i = 0; i < oligoCount; i++) {
-      this.dummy.position.set(
-        (rand() - 0.5) * 2 * (halfSpan - 0.2),
-        -3.35 + rand() * 1.45,
-        (rand() - 0.5) * 2 * (halfSpan - 0.2),
-      );
+      const a = rand() * Math.PI * 2;
+      const r = Math.sqrt(rand()) * 1.8;
+      this.dummy.position.set(Math.cos(a) * r, -3.3 + rand() * 1.4, Math.sin(a) * r);
       this.dummy.rotation.set(0, 0, 0);
       this.dummy.scale.setScalar(0.85 + rand() * 0.35);
       this.dummy.updateMatrix();
       oligos.setMatrixAt(i, this.dummy.matrix);
+      this.tmpColor.setHex(jewelPalette[i % 2 === 0 ? 0 : 4]);
+      oligos.setColorAt(i, this.tmpColor);
     }
     oligos.instanceMatrix.needsUpdate = true;
+    if (oligos.instanceColor) oligos.instanceColor.needsUpdate = true;
     this.group.add(oligos);
   }
 
   private buildMicroCapillaryAndAstrocytes(rand: () => number): void {
-    // Graceful translucent cortical micro-capillary winding diagonally from pia to WM
     this.rbcCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-1.85, 3.65, -0.95),
-      new THREE.Vector3(-1.55, 2.35, -0.4),
-      new THREE.Vector3(-1.18, 0.85, 0.48),
-      new THREE.Vector3(-1.35, -0.85, 0.72),
-      new THREE.Vector3(-1.7, -2.35, 0.15),
-      new THREE.Vector3(-1.82, -3.55, -0.25),
+      new THREE.Vector3(-1.82, 3.65, -0.92),
+      new THREE.Vector3(-1.52, 2.35, -0.38),
+      new THREE.Vector3(-1.18, 0.85, 0.46),
+      new THREE.Vector3(-1.32, -0.85, 0.7),
+      new THREE.Vector3(-1.68, -2.35, 0.14),
+      new THREE.Vector3(-1.8, -3.55, -0.25),
     ]);
-    const capGeo = this.registerGeo(new THREE.TubeGeometry(this.rbcCurve, 44, 0.145, 14, false));
+    const capGeo = this.registerGeo(new THREE.TubeGeometry(this.rbcCurve, 48, 0.14, 14, false));
     const capMat = this.registerMat(
-      new THREE.MeshPhysicalMaterial({
-        color: 0xfca5a5,
-        emissive: 0x7f1d1d,
-        emissiveIntensity: 0.35,
-        roughness: 0.18,
-        transmission: 0.0,
+      new THREE.ShaderMaterial({
+        uniforms: { uFade: this.sharedUniforms.uFade },
+        vertexShader: /* glsl */ `
+          varying vec3 vN;
+          varying vec3 vV;
+          void main() {
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vN = normalize(mat3(modelMatrix) * normal);
+            vV = normalize(cameraPosition - wp.xyz);
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uFade;
+          varying vec3 vN;
+          varying vec3 vV;
+          void main() {
+            float fr = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 1.9);
+            vec3 col = mix(vec3(0.18, 0.02, 0.04), vec3(0.95, 0.34, 0.42), fr);
+            gl_FragColor = vec4(col, (0.09 + 0.38 * fr) * uFade);
+          }
+        `,
         transparent: true,
-        opacity: 0.28,
         depthWrite: false,
       }),
-      0.28,
+      1.0,
+      true,
     );
     this.group.add(new THREE.Mesh(capGeo, capMat));
 
-    // Drifting crimson red blood cells inside the capillary lumen
     const rbcGeo = this.registerGeo(buildBiconcaveRBCGeometry());
     const rbcMat = this.registerMat(
       new THREE.MeshStandardMaterial({
-        color: 0xef4444,
-        emissive: 0x991b1b,
-        emissiveIntensity: 0.6,
-        roughness: 0.35,
-        transparent: true,
-        opacity: 0.94,
-      }),
-      0.94,
-    );
-    this.rbcMesh = new THREE.InstancedMesh(rbcGeo, rbcMat, this.rbcCount);
-    this.group.add(this.rbcMesh);
-
-    // Star-shaped Astrocytes with endfeet hugging the micro-capillary
-    const astroMat = this.registerMat(
-      new THREE.MeshStandardMaterial({
-        color: 0x5eead4,
-        emissive: 0x0f766e,
-        emissiveIntensity: 0.78,
-        roughness: 0.28,
+        color: 0xf43f5e,
+        emissive: 0x9f1239,
+        emissiveIntensity: 0.75,
+        roughness: 0.32,
         transparent: true,
         opacity: 0.92,
       }),
       0.92,
     );
-    const astroSomaGeo = this.registerGeo(new THREE.IcosahedronGeometry(0.085, 1));
-    const capSamples = [0.16, 0.32, 0.48, 0.65, 0.8];
-    capSamples.forEach((u, i) => {
+    this.rbcMesh = new THREE.InstancedMesh(rbcGeo, rbcMat, this.rbcCount);
+    this.group.add(this.rbcMesh);
+
+    const astroMat = this.createConfocalSomaShader(0x34d399, 1.25);
+    const astroBranchMat = this.registerMat(
+      new THREE.MeshBasicMaterial({
+        color: 0x2dd4bf,
+        transparent: true,
+        opacity: 0.65,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      }),
+      0.65,
+    );
+    const astroSomaGeo = this.registerGeo(new THREE.IcosahedronGeometry(0.088, 1));
+    [0.16, 0.34, 0.5, 0.68, 0.82].forEach((u, i) => {
       const capPt = this.rbcCurve.getPointAt(u);
-      const offsetAng = i * 1.45 + 0.4;
+      const offsetAng = i * 1.48 + 0.4;
       const somaPos = new THREE.Vector3(
         capPt.x + Math.cos(offsetAng) * 0.48,
-        capPt.y + (rand() - 0.5) * 0.18,
+        capPt.y + (rand() - 0.5) * 0.16,
         capPt.z + Math.sin(offsetAng) * 0.48,
       );
       const soma = new THREE.Mesh(astroSomaGeo, astroMat);
       soma.position.copy(somaPos);
       this.group.add(soma);
 
-      // Endfoot arm grasping capillary wall
-      const footMid = somaPos.clone().lerp(capPt, 0.5).add(new THREE.Vector3(0, 0.08, 0));
-      const footCurve = new THREE.CatmullRomCurve3([somaPos, footMid, capPt]);
+      const footCurve = new THREE.CatmullRomCurve3([
+        somaPos,
+        somaPos.clone().lerp(capPt, 0.5).add(new THREE.Vector3(0, 0.08, 0)),
+        capPt,
+      ]);
       this.group.add(
-        new THREE.Mesh(this.registerGeo(new THREE.TubeGeometry(footCurve, 8, 0.018, 6, false)), astroMat),
+        new THREE.Mesh(this.registerGeo(new THREE.TubeGeometry(footCurve, 8, 0.015, 5, false)), astroBranchMat),
       );
-      // 4 stellate radiating branches
       for (let b = 0; b < 4; b++) {
         const ang = offsetAng + Math.PI * 0.5 + b * 1.3;
         const tip = somaPos.clone().add(
-          new THREE.Vector3(Math.cos(ang) * 0.34, (b % 2 === 0 ? 1 : -1) * 0.2, Math.sin(ang) * 0.34),
+          new THREE.Vector3(Math.cos(ang) * 0.36, (b % 2 === 0 ? 1 : -1) * 0.22, Math.sin(ang) * 0.36),
         );
         const bc = new THREE.CatmullRomCurve3([somaPos, somaPos.clone().lerp(tip, 0.55), tip]);
         this.group.add(
-          new THREE.Mesh(this.registerGeo(new THREE.TubeGeometry(bc, 6, 0.011, 5, false)), astroMat),
+          new THREE.Mesh(this.registerGeo(new THREE.TubeGeometry(bc, 6, 0.009, 4, false)), astroBranchMat),
         );
       }
     });
   }
 
   private buildWhiteMatterAndThalamocorticalAfferents(rand: () => number): void {
-    // Translucent descending myelinated axon bundle ribbons in WM
+    // Silky curving subcortical myelinated fibers emerging cleanly downward
     const wmFiberMat = this.registerMat(
       new THREE.MeshBasicMaterial({
-        color: 0x60a5fa,
+        color: 0x38bdf8,
         transparent: true,
-        opacity: 0.22,
+        opacity: 0.2,
         depthWrite: false,
+        blending: THREE.AdditiveBlending,
       }),
-      0.22,
+      0.2,
     );
-    for (let i = 0; i < 16; i++) {
-      const x0 = (rand() - 0.5) * 4.0;
-      const z0 = (rand() - 0.5) * 4.0;
+    for (let i = 0; i < 18; i++) {
+      const a = rand() * Math.PI * 2;
+      const r = Math.sqrt(rand()) * 2.0;
+      const x0 = Math.cos(a) * r;
+      const z0 = Math.sin(a) * r;
       const curve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(x0, -2.1 - rand() * 0.3, z0),
-        new THREE.Vector3(x0 * 0.9, -2.95, z0 * 0.9 + (rand() - 0.5) * 0.4),
-        new THREE.Vector3(x0 * 0.72, -3.55, z0 * 0.72 + (rand() - 0.5) * 0.6),
+        new THREE.Vector3(x0, -2.05 - rand() * 0.35, z0),
+        new THREE.Vector3(x0 * 0.88, -2.95, z0 * 0.88 + (rand() - 0.5) * 0.4),
+        new THREE.Vector3(x0 * 0.68, -3.65, z0 * 0.68 + (rand() - 0.5) * 0.55),
       ]);
       this.group.add(
-        new THREE.Mesh(this.registerGeo(new THREE.TubeGeometry(curve, 12, 0.015, 5, false)), wmFiberMat),
+        new THREE.Mesh(this.registerGeo(new THREE.TubeGeometry(curve, 14, 0.012, 4, false)), wmFiberMat),
       );
     }
 
-    // Golden ascending thalamocortical afferent fibers terminating in Layer IV
+    // Golden ascending thalamocortical afferent vines sweeping gracefully into Layer IV
     const tcMat = this.registerMat(
-      new THREE.MeshStandardMaterial({
-        color: 0xfcd34d,
-        emissive: 0xd97706,
-        emissiveIntensity: 0.85,
-        roughness: 0.25,
+      new THREE.MeshBasicMaterial({
+        color: 0xfbbf24,
         transparent: true,
-        opacity: 0.75,
+        opacity: 0.55,
         depthWrite: false,
+        blending: THREE.AdditiveBlending,
       }),
-      0.75,
+      0.55,
     );
     const tcTargets = [
-      new THREE.Vector3(1.15, 0.38, 0.85),
-      new THREE.Vector3(1.35, 0.25, -0.75),
-      new THREE.Vector3(-0.35, 0.42, 1.25),
-      new THREE.Vector3(0.45, 0.35, -1.2),
+      new THREE.Vector3(1.12, 0.38, 0.82),
+      new THREE.Vector3(1.32, 0.26, -0.72),
+      new THREE.Vector3(-0.34, 0.44, 1.2),
+      new THREE.Vector3(0.45, 0.35, -1.18),
     ];
     for (const target of tcTargets) {
       const curve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(target.x * 1.15, -3.55, target.z * 1.15),
-        new THREE.Vector3(target.x * 0.9, -1.8, target.z * 0.95),
-        new THREE.Vector3(target.x * 1.05, -0.35, target.z * 0.85),
+        new THREE.Vector3(target.x * 1.15, -3.6, target.z * 1.15),
+        new THREE.Vector3(target.x * 0.85, -1.85, target.z * 0.95),
+        new THREE.Vector3(target.x * 1.08, -0.4, target.z * 0.8),
         target,
       ]);
       this.group.add(
-        new THREE.Mesh(this.registerGeo(new THREE.TubeGeometry(curve, 24, 0.022, 6, false)), tcMat),
+        new THREE.Mesh(this.registerGeo(new THREE.TubeGeometry(curve, 26, 0.02, 6, false)), tcMat),
       );
     }
   }
 
-  private buildMicrocircuitPulses(rand: () => number): void {
-    const gold = new THREE.Color(0xfbbf24);
-    const violet = new THREE.Color(0xc084fc);
-    const peach = new THREE.Color(0xfb923c);
-    const cyan = new THREE.Color(0x22d3ee);
+  private buildSynapticPuncta(rand: () => number): void {
+    // 420 microscopic twinkling synaptic puncta suspended across Layers I-VI
+    const count = 420;
+    const positions = new Float32Array(count * 3);
+    const colors = new Float32Array(count * 3);
+    const phases = new Float32Array(count);
+    const sizes = new Float32Array(count);
+    const palette = [
+      new THREE.Color(0xfde68a), // gold
+      new THREE.Color(0x67e8f9), // cyan
+      new THREE.Color(0xc4b5fd), // violet
+      new THREE.Color(0xfda4af), // rose
+    ];
 
-    // 1. Thalamocortical golden pulses entering WM -> Layer IV
+    for (let i = 0; i < count; i++) {
+      const a = rand() * Math.PI * 2;
+      const r = Math.sqrt(rand()) * 2.28;
+      // Slightly denser in L1 neuropil and L4 thalamocortical band
+      const roll = rand();
+      const y =
+        roll < 0.22
+          ? 2.85 + rand() * 0.72
+          : roll < 0.44
+            ? -0.1 + rand() * 0.9
+            : -2.65 + rand() * 5.6;
+      positions[i * 3] = Math.cos(a) * r;
+      positions[i * 3 + 1] = y;
+      positions[i * 3 + 2] = Math.sin(a) * r;
+
+      const c = palette[Math.floor(rand() * palette.length)];
+      colors[i * 3] = c.r;
+      colors[i * 3 + 1] = c.g;
+      colors[i * 3 + 2] = c.b;
+      phases[i] = rand() * Math.PI * 2;
+      sizes[i] = 16.0 + rand() * 24.0;
+    }
+
+    const geo = this.registerGeo(new THREE.BufferGeometry());
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute('aColor', new THREE.BufferAttribute(colors, 3));
+    geo.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
+    geo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+
+    const mat = this.registerMat(
+      new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: this.sharedUniforms.uTime,
+          uFade: this.sharedUniforms.uFade,
+        },
+        vertexShader: /* glsl */ `
+          attribute vec3 aColor;
+          attribute float aPhase;
+          attribute float aSize;
+          uniform float uTime;
+          varying vec3 vColor;
+          varying float vTwinkle;
+          void main() {
+            vColor = aColor;
+            vTwinkle = 0.35 + 0.65 * pow(0.5 + 0.5 * sin(uTime * 2.1 + aPhase * 3.0), 2.2);
+            vec4 mv = modelViewMatrix * vec4(position, 1.0);
+            gl_PointSize = clamp(aSize / max(1.0, -mv.z) * (0.7 + 0.5 * vTwinkle), 1.5, 9.0);
+            gl_Position = projectionMatrix * mv;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uFade;
+          varying vec3 vColor;
+          varying float vTwinkle;
+          void main() {
+            float d = length(gl_PointCoord - 0.5) * 2.0;
+            if (d > 1.0) discard;
+            float glow = exp(-d * d * 4.5);
+            gl_FragColor = vec4(vColor * (0.7 + 0.6 * vTwinkle), glow * vTwinkle * 0.72 * uFade);
+          }
+        `,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      }),
+      1.0,
+      true,
+    );
+    this.group.add(new THREE.Points(geo, mat));
+  }
+
+  private buildCometMicrocircuitPulses(rand: () => number): void {
+    const gold = new THREE.Color(0xfef08a);
+    const violet = new THREE.Color(0xd8b4fe);
+    const rose = new THREE.Color(0xfda4af);
+    const cyan = new THREE.Color(0x67e8f9);
+
     for (let i = 0; i < 12; i++) {
       const ang = (i / 12) * Math.PI * 2;
-      const r = 0.8 + rand() * 0.9;
+      const r = 0.75 + rand() * 0.92;
       const x = Math.cos(ang) * r;
       const z = Math.sin(ang) * r;
-      const curve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(x * 1.05, -3.5, z * 1.05),
-        new THREE.Vector3(x * 0.9, -1.6, z * 0.9),
-        new THREE.Vector3(x, 0.35 + rand() * 0.25, z),
-      ]);
-      this.pulseParticles.push({
-        curve,
+      this.cometPulses.push({
+        curve: new THREE.CatmullRomCurve3([
+          new THREE.Vector3(x * 1.05, -3.55, z * 1.05),
+          new THREE.Vector3(x * 0.88, -1.65, z * 0.88),
+          new THREE.Vector3(x, 0.35 + rand() * 0.25, z),
+        ]),
         speed: 0.32 + rand() * 0.14,
         phase: (i / 12) * 0.9,
         color: gold,
-        size: 0.075,
+        length: 0.62,
+        radius: 0.72,
         layerTrigger: 'layer_4',
       });
     }
 
-    // 2. Ascending Layer IV -> Layers II/III excitatory feed
     for (let i = 0; i < 10; i++) {
-      const x = (rand() - 0.5) * 3.0;
-      const z = (rand() - 0.5) * 3.0;
-      const curve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(x, 0.25, z),
-        new THREE.Vector3(x * 0.92, 1.35, z * 0.92),
-        new THREE.Vector3(x * 0.85, 2.55, z * 0.85),
-      ]);
-      this.pulseParticles.push({
-        curve,
+      const a = rand() * Math.PI * 2;
+      const r = Math.sqrt(rand()) * 1.65;
+      const x = Math.cos(a) * r;
+      const z = Math.sin(a) * r;
+      this.cometPulses.push({
+        curve: new THREE.CatmullRomCurve3([
+          new THREE.Vector3(x, 0.25, z),
+          new THREE.Vector3(x * 0.9, 1.38, z * 0.9),
+          new THREE.Vector3(x * 0.82, 2.58, z * 0.82),
+        ]),
         speed: 0.38 + rand() * 0.12,
         phase: 0.22 + (i / 10) * 0.85,
         color: violet,
-        size: 0.068,
+        length: 0.56,
+        radius: 0.64,
         layerTrigger: 'layer_3',
       });
     }
 
-    // 3. Descending Layer II/III -> Layer V -> White Matter output cascade
     for (let i = 0; i < 10; i++) {
       const nearHero = i < 3;
-      const x = nearHero ? 0.02 * (i - 1) : (rand() - 0.5) * 2.9;
-      const z = nearHero ? 0.02 * (i - 1) : (rand() - 0.5) * 2.9;
-      const curve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(x, 2.35, z),
-        new THREE.Vector3(x, 0.65, z),
-        new THREE.Vector3(x, -1.18, z),
-        new THREE.Vector3(x + 0.35, -3.5, z + 0.15),
-      ]);
-      this.pulseParticles.push({
-        curve,
+      const x = nearHero ? 0.02 * (i - 1) : (rand() - 0.5) * 2.7;
+      const z = nearHero ? 0.02 * (i - 1) : (rand() - 0.5) * 2.7;
+      this.cometPulses.push({
+        curve: new THREE.CatmullRomCurve3([
+          new THREE.Vector3(x, 2.38, z),
+          new THREE.Vector3(x, 0.65, z),
+          new THREE.Vector3(x, -1.18, z),
+          new THREE.Vector3(x + 0.35, -3.55, z + 0.15),
+        ]),
         speed: 0.28 + rand() * 0.12,
         phase: 0.5 + (i / 10) * 0.9,
-        color: peach,
-        size: nearHero ? 0.095 : 0.072,
+        color: rose,
+        length: nearHero ? 0.85 : 0.62,
+        radius: nearHero ? 0.95 : 0.68,
         layerTrigger: 'layer_5',
       });
     }
 
-    // 4. Lateral GABAergic cyan inhibitory flashes across L2/3 & L5
     const inhibYs = [2.35, 1.35, -0.75, -1.25];
     for (let i = 0; i < 10; i++) {
       const y = inhibYs[i % inhibYs.length] + (rand() - 0.5) * 0.22;
       const a0 = rand() * Math.PI * 2;
       const a1 = a0 + 1.8 + rand() * 0.9;
       const r = 0.65 + rand() * 1.1;
-      const curve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(Math.cos(a0) * r, y, Math.sin(a0) * r),
-        new THREE.Vector3(Math.cos((a0 + a1) * 0.5) * r * 0.45, y + 0.08, Math.sin((a0 + a1) * 0.5) * r * 0.45),
-        new THREE.Vector3(Math.cos(a1) * r, y, Math.sin(a1) * r),
-      ]);
-      this.pulseParticles.push({
-        curve,
+      this.cometPulses.push({
+        curve: new THREE.CatmullRomCurve3([
+          new THREE.Vector3(Math.cos(a0) * r, y, Math.sin(a0) * r),
+          new THREE.Vector3(Math.cos((a0 + a1) * 0.5) * r * 0.45, y + 0.08, Math.sin((a0 + a1) * 0.5) * r * 0.45),
+          new THREE.Vector3(Math.cos(a1) * r, y, Math.sin(a1) * r),
+        ]),
         speed: 0.46 + rand() * 0.18,
         phase: rand(),
         color: cyan,
-        size: 0.062,
+        length: 0.52,
+        radius: 0.58,
       });
     }
 
-    const pulseGeo = this.registerGeo(new THREE.SphereGeometry(1, 10, 8));
-    const pulseMat = this.registerMat(
-      new THREE.MeshBasicMaterial({
-        color: 0xffffff,
+    const cometGeo = this.registerGeo(buildCometGeometry());
+    const cometMat = this.registerMat(
+      new THREE.ShaderMaterial({
+        uniforms: { uFade: this.sharedUniforms.uFade },
+        vertexShader: /* glsl */ `
+          varying float vTail;
+          varying vec3 vCol;
+          void main() {
+            vTail = clamp(position.y + 0.5, 0.0, 1.0);
+            #ifdef USE_INSTANCING_COLOR
+              vCol = instanceColor;
+            #else
+              vCol = vec3(1.0, 0.92, 0.6);
+            #endif
+            vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uFade;
+          varying float vTail;
+          varying vec3 vCol;
+          void main() {
+            float alpha = pow(vTail, 1.9) * uFade;
+            vec3 headCol = mix(vCol, vec3(1.0, 0.98, 0.92), smoothstep(0.65, 1.0, vTail));
+            gl_FragColor = vec4(headCol * (0.65 + 1.15 * vTail), alpha * 0.96);
+          }
+        `,
         transparent: true,
-        opacity: 0.95,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
       }),
-      0.95,
+      1.0,
+      true,
     );
-    this.pulseMesh = new THREE.InstancedMesh(pulseGeo, pulseMat, this.pulseParticles.length);
-    this.pulseParticles.forEach((p, idx) => {
-      this.pulseMesh.setColorAt(idx, p.color);
+    this.cometMesh = new THREE.InstancedMesh(cometGeo, cometMat, this.cometPulses.length);
+    this.cometPulses.forEach((p, idx) => {
+      this.cometMesh.setColorAt(idx, p.color);
     });
-    if (this.pulseMesh.instanceColor) this.pulseMesh.instanceColor.needsUpdate = true;
-    this.group.add(this.pulseMesh);
+    if (this.cometMesh.instanceColor) this.cometMesh.instanceColor.needsUpdate = true;
+    this.group.add(this.cometMesh);
   }
 
   public update(dt: number, elapsed: number, state: BrainAppState): void {
     const clampedDt = Math.max(0, Math.min(0.05, dt));
-    this.glassUniforms.uTime.value = elapsed;
+    this.sharedUniforms.uTime.value = elapsed;
+    this.heroSomaUniforms.uTime.value = elapsed;
 
-    // Gentle beacon animation on central L5 hero pyramidal cell
     const pulse = 0.5 + 0.5 * Math.sin(elapsed * 2.6);
+    this.heroSomaUniforms.uPulse.value = pulse;
     this.beaconRingOuter.scale.setScalar(1.0 + 0.12 * pulse);
     this.beaconRingOuter.rotation.z = elapsed * 0.35;
     this.beaconRingInner.rotation.z = -elapsed * 0.55;
-    this.heroSomaMat.emissiveIntensity = 0.85 + 0.45 * pulse;
 
-    // Animate drifting red blood cells inside the cortical micro-capillary
     for (let i = 0; i < this.rbcCount; i++) {
       const u = (i / this.rbcCount + elapsed * 0.095) % 1.0;
       this.rbcCurve.getPointAt(u, this.tmpPos);
@@ -923,51 +1185,50 @@ export class CorticalColumnScene implements SceneController {
     }
     this.rbcMesh.instanceMatrix.needsUpdate = true;
 
-    // Decay layer microcircuit flash
     for (const lv of this.layerVisuals.values()) {
       lv.flash = Math.max(0, lv.flash - clampedDt * 1.9);
     }
 
-    // Animate traveling laminar microcircuit impulses
-    for (let i = 0; i < this.pulseParticles.length; i++) {
-      const p = this.pulseParticles[i];
+    // Elongated tangent-oriented comet impulses
+    for (let i = 0; i < this.cometPulses.length; i++) {
+      const p = this.cometPulses[i];
       const prevU = (p.phase + Math.max(0, elapsed - clampedDt) * p.speed) % 1.0;
       const u = (p.phase + elapsed * p.speed) % 1.0;
       p.curve.getPointAt(u, this.tmpPos);
+      p.curve.getTangentAt(u, this.tmpTan).normalize();
 
       if (p.layerTrigger && prevU < 0.88 && u >= 0.88) {
         const lv = this.layerVisuals.get(p.layerTrigger);
-        if (lv) lv.flash = Math.min(1.0, lv.flash + 0.25);
+        if (lv) lv.flash = Math.min(1.0, lv.flash + 0.3);
       }
 
       const env = Math.sin(u * Math.PI);
-      const scale = p.size * (0.45 + 0.9 * env);
       this.dummy.position.copy(this.tmpPos);
-      this.dummy.rotation.set(0, 0, 0);
-      this.dummy.scale.setScalar(scale);
+      this.dummy.quaternion.setFromUnitVectors(this.upVec, this.tmpTan);
+      this.dummy.scale.set(p.radius * (0.4 + 0.7 * env), p.length * (0.45 + 0.85 * env), p.radius * (0.4 + 0.7 * env));
       this.dummy.updateMatrix();
-      this.pulseMesh.setMatrixAt(i, this.dummy.matrix);
+      this.cometMesh.setMatrixAt(i, this.dummy.matrix);
     }
-    this.pulseMesh.instanceMatrix.needsUpdate = true;
+    this.cometMesh.instanceMatrix.needsUpdate = true;
 
-    // Layer hover & selection highlights
     for (const [id, lv] of this.layerVisuals.entries()) {
       const isSelected = state.selectedStructureId === id;
       const isHovered = state.hoveredStructureId === id;
-      const slabTarget = isSelected ? 0.16 : isHovered ? 0.1 : 0.018 + lv.flash * 0.05;
-      const rimTarget = isSelected ? 0.95 : isHovered ? 0.72 : 0.32 + lv.flash * 0.25;
-      const planeTarget = isSelected ? 0.34 : isHovered ? 0.22 : 0.1 + lv.flash * 0.12;
-
-      lv.slabMat.opacity = slabTarget * this.fadeAlpha;
-      lv.rimMat.opacity = rimTarget * this.fadeAlpha;
-      lv.planeMat.opacity = planeTarget * this.fadeAlpha;
+      lv.sheetUniforms.uTime.value = elapsed;
+      lv.sheetUniforms.uFade.value = this.fadeAlpha;
+      lv.sheetUniforms.uHighlight.value = isSelected ? 1.0 : isHovered ? 0.6 : lv.flash * 0.45;
+      lv.slabMat.opacity = (isSelected ? 0.06 : isHovered ? 0.035 : 0.0) * this.fadeAlpha;
     }
   }
 
   public setFade(alpha: number): void {
     this.fadeAlpha = Math.max(0, Math.min(1, alpha));
     this.group.visible = this.fadeAlpha > 0.004;
-    this.glassUniforms.uFade.value = this.fadeAlpha;
+    this.sharedUniforms.uFade.value = this.fadeAlpha;
+    this.heroSomaUniforms.uFade.value = this.fadeAlpha;
+    for (const lv of this.layerVisuals.values()) {
+      lv.sheetUniforms.uFade.value = this.fadeAlpha;
+    }
     for (const entry of this.fadeEntries) {
       if (entry.isShader) continue;
       if ('opacity' in entry.mat) {
@@ -995,8 +1256,8 @@ export class CorticalColumnScene implements SceneController {
   public getLabelAnchors(_state: BrainAppState): LabelAnchor[] {
     const anchors: LabelAnchor[] = LAYER_DEFS.map((def) => ({
       id: def.id,
-      name: def.name,
-      position: new THREE.Vector3(COLUMN_W * 0.54, (def.yMin + def.yMax) * 0.5, 0),
+      name: `${def.name} · ${def.depthUm}`,
+      position: new THREE.Vector3(COLUMN_RADIUS + 0.34, (def.yMin + def.yMax) * 0.5, 0),
       category: 'layer',
     }));
     anchors.push({
