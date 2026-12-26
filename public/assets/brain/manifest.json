@@ -1,0 +1,1133 @@
+{
+  "version": "1.0.0",
+  "source": "FreeSurfer fsaverage (MNE) + fsaverage6 (nilearn), Desikan-Killiany aparc + aseg.mgz",
+  "coordinateSystem": "Three.js Y-up cm from FreeSurfer tkregister RAS mm (+X=Left, +Y=Superior, +Z=Anterior, det=+1)",
+  "units": "cm",
+  "brainCentroidRAS": [
+    0.2454,
+    -21.3313,
+    17.8161
+  ],
+  "corticalRegionIds": [
+    "unknown",
+    "bankssts",
+    "caudalanteriorcingulate",
+    "caudalmiddlefrontal",
+    "cuneus",
+    "entorhinal",
+    "fusiform",
+    "inferiorparietal",
+    "inferiortemporal",
+    "isthmuscingulate",
+    "lateraloccipital",
+    "lateralorbitofrontal",
+    "lingual",
+    "medialorbitofrontal",
+    "middletemporal",
+    "parahippocampal",
+    "paracentral",
+    "parsopercularis",
+    "parsorbitalis",
+    "parstriangularis",
+    "pericalcarine",
+    "postcentral",
+    "posteriorcingulate",
+    "precentral",
+    "precuneus",
+    "rostralanteriorcingulate",
+    "rostralmiddlefrontal",
+    "superiorfrontal",
+    "superiorparietal",
+    "superiortemporal",
+    "supramarginal",
+    "frontalpole",
+    "temporalpole",
+    "transversetemporal",
+    "insula",
+    "corpuscallosum"
+  ],
+  "hemispheres": {
+    "lh": {
+      "file": "cortex_lh.bin",
+      "byteLength": 1843276,
+      "vertexCount": 40962,
+      "indexCount": 245760,
+      "triangleCount": 81920,
+      "indexType": "uint16",
+      "offsets": {
+        "pialPositions": 0,
+        "inflatedPositions": 491544,
+        "pialNormals": 983088,
+        "inflatedNormals": 1105976,
+        "sulc": 1228864,
+        "curv": 1269828,
+        "regionId": 1310792,
+        "indices": 1351756
+      },
+      "pialCentroid": [
+        2.9796,
+        -0.0542,
+        -0.052
+      ],
+      "inflatedCentroid": [
+        3.7606,
+        -0.0136,
+        -0.013
+      ],
+      "boundingBox": {
+        "min": [
+          -0.1021,
+          -6.6239,
+          -8.3361
+        ],
+        "max": [
+          6.9059,
+          6.0335,
+          9.0315
+        ]
+      }
+    },
+    "rh": {
+      "file": "cortex_rh.bin",
+      "byteLength": 1843276,
+      "vertexCount": 40962,
+      "indexCount": 245760,
+      "triangleCount": 81920,
+      "indexType": "uint16",
+      "offsets": {
+        "pialPositions": 0,
+        "inflatedPositions": 491544,
+        "pialNormals": 983088,
+        "inflatedNormals": 1105976,
+        "sulc": 1228864,
+        "curv": 1269828,
+        "regionId": 1310792,
+        "indices": 1351756
+      },
+      "pialCentroid": [
+        -2.9778,
+        0.013,
+        0.0832
+      ],
+      "inflatedCentroid": [
+        -3.6983,
+        0.0032,
+        0.0208
+      ],
+      "boundingBox": {
+        "min": [
+          -6.9601,
+          -6.6221,
+          -8.312
+        ],
+        "max": [
+          0.0411,
+          6.1418,
+          9.0847
+        ]
+      }
+    }
+  },
+  "regionCentroids": {
+    "lh": {
+      "bankssts": [
+        5.4491,
+        -1.2942,
+        -2.2652
+      ],
+      "caudalanteriorcingulate": [
+        0.2247,
+        0.9634,
+        4.0772
+      ],
+      "caudalmiddlefrontal": [
+        4.0523,
+        2.5748,
+        2.92
+      ],
+      "cuneus": [
+        0.2598,
+        -0.0519,
+        -5.9097
+      ],
+      "entorhinal": [
+        2.3288,
+        -4.5628,
+        1.4908
+      ],
+      "fusiform": [
+        3.3056,
+        -4.2403,
+        -2.3467
+      ],
+      "inferiorparietal": [
+        4.2434,
+        1.1298,
+        -4.5056
+      ],
+      "inferiortemporal": [
+        4.7984,
+        -4.5278,
+        -1.2659
+      ],
+      "isthmuscingulate": [
+        0.4448,
+        -0.0054,
+        -2.5211
+      ],
+      "lateraloccipital": [
+        3.1393,
+        -1.96,
+        -6.753
+      ],
+      "lateralorbitofrontal": [
+        2.5046,
+        -3.4121,
+        4.9664
+      ],
+      "lingual": [
+        1.4417,
+        -2.4026,
+        -4.5467
+      ],
+      "medialorbitofrontal": [
+        0.5352,
+        -3.3875,
+        5.504
+      ],
+      "middletemporal": [
+        5.8623,
+        -2.8128,
+        -0.8435
+      ],
+      "parahippocampal": [
+        2.5559,
+        -3.849,
+        -1.3779
+      ],
+      "paracentral": [
+        0.5279,
+        3.8713,
+        -0.5353
+      ],
+      "parsopercularis": [
+        4.785,
+        -0.962,
+        3.8809
+      ],
+      "parsorbitalis": [
+        4.0026,
+        -3.4441,
+        6.0253
+      ],
+      "parstriangularis": [
+        4.3974,
+        -1.7894,
+        4.9452
+      ],
+      "pericalcarine": [
+        1.1621,
+        -1.1382,
+        -6.0558
+      ],
+      "postcentral": [
+        4.3478,
+        2.5641,
+        0.1649
+      ],
+      "posteriorcingulate": [
+        0.1114,
+        1.9677,
+        0.384
+      ],
+      "precentral": [
+        4.0055,
+        2.6783,
+        0.5787
+      ],
+      "precuneus": [
+        0.7835,
+        1.7072,
+        -3.417
+      ],
+      "rostralanteriorcingulate": [
+        0.3106,
+        -1.8286,
+        5.7773
+      ],
+      "rostralmiddlefrontal": [
+        3.236,
+        0.169,
+        6.5373
+      ],
+      "superiorfrontal": [
+        0.6752,
+        2.2232,
+        4.2807
+      ],
+      "superiorparietal": [
+        2.318,
+        2.9285,
+        -4.2814
+      ],
+      "superiortemporal": [
+        5.6397,
+        -2.52,
+        0.3703
+      ],
+      "supramarginal": [
+        5.4123,
+        1.1565,
+        -1.9603
+      ],
+      "frontalpole": [
+        0.6101,
+        -3.0414,
+        8.7485
+      ],
+      "temporalpole": [
+        2.71,
+        -5.0886,
+        3.445
+      ],
+      "transversetemporal": [
+        4.3634,
+        -0.9247,
+        0.064
+      ],
+      "insula": [
+        4.1651,
+        -1.7347,
+        1.6489
+      ]
+    },
+    "rh": {
+      "bankssts": [
+        -5.3359,
+        -1.1607,
+        -1.7812
+      ],
+      "caudalanteriorcingulate": [
+        -0.2427,
+        0.9153,
+        4.2843
+      ],
+      "caudalmiddlefrontal": [
+        -4.0126,
+        2.6526,
+        3.1193
+      ],
+      "cuneus": [
+        -0.3704,
+        0.0138,
+        -5.8604
+      ],
+      "entorhinal": [
+        -2.0356,
+        -4.8053,
+        1.6115
+      ],
+      "fusiform": [
+        -3.4718,
+        -4.1531,
+        -2.2571
+      ],
+      "inferiorparietal": [
+        -4.5684,
+        1.4576,
+        -4.3304
+      ],
+      "inferiortemporal": [
+        -4.8367,
+        -4.4721,
+        -1.1004
+      ],
+      "isthmuscingulate": [
+        -0.4381,
+        -0.185,
+        -2.4986
+      ],
+      "lateraloccipital": [
+        -3.1609,
+        -1.7311,
+        -6.6258
+      ],
+      "lateralorbitofrontal": [
+        -2.412,
+        -3.5424,
+        4.8966
+      ],
+      "lingual": [
+        -1.2607,
+        -2.2049,
+        -4.2625
+      ],
+      "medialorbitofrontal": [
+        -0.3934,
+        -3.5204,
+        5.8775
+      ],
+      "middletemporal": [
+        -5.6906,
+        -2.7994,
+        -0.4437
+      ],
+      "parahippocampal": [
+        -2.6095,
+        -3.7048,
+        -1.3648
+      ],
+      "paracentral": [
+        -0.4692,
+        3.9318,
+        -0.7456
+      ],
+      "parsopercularis": [
+        -4.9281,
+        -0.8563,
+        3.859
+      ],
+      "parsorbitalis": [
+        -4.7078,
+        -2.7658,
+        6.2295
+      ],
+      "parstriangularis": [
+        -4.6289,
+        -1.6031,
+        4.7666
+      ],
+      "pericalcarine": [
+        -1.182,
+        -1.3349,
+        -5.9173
+      ],
+      "postcentral": [
+        -3.8667,
+        2.9385,
+        -0.0956
+      ],
+      "posteriorcingulate": [
+        -0.0939,
+        1.8743,
+        0.5004
+      ],
+      "precentral": [
+        -3.8464,
+        2.684,
+        0.7875
+      ],
+      "precuneus": [
+        -0.8153,
+        1.9792,
+        -3.3609
+      ],
+      "rostralanteriorcingulate": [
+        -0.3769,
+        -1.7669,
+        5.5466
+      ],
+      "rostralmiddlefrontal": [
+        -3.081,
+        0.0507,
+        6.8757
+      ],
+      "superiorfrontal": [
+        -0.5515,
+        2.555,
+        4.9249
+      ],
+      "superiorparietal": [
+        -2.3391,
+        3.2307,
+        -3.942
+      ],
+      "superiortemporal": [
+        -5.72,
+        -2.5713,
+        0.8251
+      ],
+      "supramarginal": [
+        -5.2299,
+        1.3486,
+        -1.2609
+      ],
+      "frontalpole": [
+        -0.785,
+        -3.0824,
+        8.6797
+      ],
+      "temporalpole": [
+        -3.1422,
+        -4.8351,
+        3.3973
+      ],
+      "transversetemporal": [
+        -4.355,
+        -0.9034,
+        0.173
+      ],
+      "insula": [
+        -4.2008,
+        -1.5487,
+        1.6767
+      ]
+    }
+  },
+  "subcortical": {
+    "file": "subcortical.bin",
+    "byteLength": 1426092,
+    "structures": {
+      "left_thalamus": {
+        "id": "left_thalamus",
+        "name": "Left Thalamus",
+        "labelIds": [
+          10
+        ],
+        "vertexCount": 3486,
+        "indexCount": 20904,
+        "triangleCount": 6968,
+        "indexType": "uint16",
+        "offsets": {
+          "positions": 0,
+          "normals": 41832,
+          "indices": 52292
+        },
+        "centroid": [
+          1.2189,
+          -1.3087,
+          0.1408
+        ],
+        "boundingBox": {
+          "min": [
+            0.0122,
+            -2.4178,
+            -1.5779
+          ],
+          "max": [
+            2.5958,
+            -0.1085,
+            1.9974
+          ]
+        }
+      },
+      "right_thalamus": {
+        "id": "right_thalamus",
+        "name": "Right Thalamus",
+        "labelIds": [
+          49
+        ],
+        "vertexCount": 3434,
+        "indexCount": 20592,
+        "triangleCount": 6864,
+        "indexType": "uint16",
+        "offsets": {
+          "positions": 94100,
+          "normals": 135308,
+          "indices": 145612
+        },
+        "centroid": [
+          -1.2446,
+          -1.2516,
+          0.1982
+        ],
+        "boundingBox": {
+          "min": [
+            -2.5976,
+            -2.3121,
+            -1.5322
+          ],
+          "max": [
+            -0.0549,
+            -0.055,
+            1.9976
+          ]
+        }
+      },
+      "left_hippocampus": {
+        "id": "left_hippocampus",
+        "name": "Left Hippocampus",
+        "labelIds": [
+          17
+        ],
+        "vertexCount": 3500,
+        "indexCount": 20988,
+        "triangleCount": 6996,
+        "indexType": "uint16",
+        "offsets": {
+          "positions": 186796,
+          "normals": 228796,
+          "indices": 239296
+        },
+        "centroid": [
+          2.5524,
+          -3.2061,
+          -0.4126
+        ],
+        "boundingBox": {
+          "min": [
+            1.2589,
+            -4.9429,
+            -2.2061
+          ],
+          "max": [
+            3.7787,
+            -1.3205,
+            1.3933
+          ]
+        }
+      },
+      "right_hippocampus": {
+        "id": "right_hippocampus",
+        "name": "Right Hippocampus",
+        "labelIds": [
+          53
+        ],
+        "vertexCount": 3516,
+        "indexCount": 21084,
+        "triangleCount": 7028,
+        "indexType": "uint16",
+        "offsets": {
+          "positions": 281272,
+          "normals": 323464,
+          "indices": 334012
+        },
+        "centroid": [
+          -2.6749,
+          -3.1676,
+          -0.3327
+        ],
+        "boundingBox": {
+          "min": [
+            -3.9275,
+            -4.8979,
+            -2.1857
+          ],
+          "max": [
+            -1.3404,
+            -1.2252,
+            1.3637
+          ]
+        }
+      },
+      "left_amygdala": {
+        "id": "left_amygdala",
+        "name": "Left Amygdala",
+        "labelIds": [
+          18
+        ],
+        "vertexCount": 1378,
+        "indexCount": 8256,
+        "triangleCount": 2752,
+        "indexType": "uint16",
+        "offsets": {
+          "positions": 376180,
+          "normals": 392716,
+          "indices": 396852
+        },
+        "centroid": [
+          2.4123,
+          -3.8384,
+          1.383
+        ],
+        "boundingBox": {
+          "min": [
+            1.4736,
+            -4.9442,
+            0.5788
+          ],
+          "max": [
+            3.3359,
+            -2.8177,
+            1.9994
+          ]
+        }
+      },
+      "right_amygdala": {
+        "id": "right_amygdala",
+        "name": "Right Amygdala",
+        "labelIds": [
+          54
+        ],
+        "vertexCount": 1496,
+        "indexCount": 8964,
+        "triangleCount": 2988,
+        "indexType": "uint16",
+        "offsets": {
+          "positions": 413364,
+          "normals": 431316,
+          "indices": 435804
+        },
+        "centroid": [
+          -2.4503,
+          -3.8169,
+          1.5033
+        ],
+        "boundingBox": {
+          "min": [
+            -3.449,
+            -4.9557,
+            0.6783
+          ],
+          "max": [
+            -1.3317,
+            -2.7493,
+            2.1982
+          ]
+        }
+      },
+      "left_caudate": {
+        "id": "left_caudate",
+        "name": "Left Caudate Nucleus",
+        "labelIds": [
+          11
+        ],
+        "vertexCount": 2722,
+        "indexCount": 16320,
+        "triangleCount": 5440,
+        "indexType": "uint16",
+        "offsets": {
+          "positions": 453732,
+          "normals": 486396,
+          "indices": 494564
+        },
+        "centroid": [
+          1.5418,
+          -1.0369,
+          2.9419
+        ],
+        "boundingBox": {
+          "min": [
+            0.6869,
+            -2.7028,
+            0.1129
+          ],
+          "max": [
+            2.1822,
+            0.5668,
+            4.5561
+          ]
+        }
+      },
+      "right_caudate": {
+        "id": "right_caudate",
+        "name": "Right Caudate Nucleus",
+        "labelIds": [
+          50
+        ],
+        "vertexCount": 2806,
+        "indexCount": 16824,
+        "triangleCount": 5608,
+        "indexType": "uint16",
+        "offsets": {
+          "positions": 527204,
+          "normals": 560876,
+          "indices": 569296
+        },
+        "centroid": [
+          -1.6136,
+          -0.8662,
+          2.9065
+        ],
+        "boundingBox": {
+          "min": [
+            -2.2402,
+            -2.6317,
+            0.0944
+          ],
+          "max": [
+            -0.7337,
+            0.7598,
+            4.5787
+          ]
+        }
+      },
+      "left_putamen": {
+        "id": "left_putamen",
+        "name": "Left Putamen",
+        "labelIds": [
+          12
+        ],
+        "vertexCount": 3756,
+        "indexCount": 22524,
+        "triangleCount": 7508,
+        "indexType": "uint16",
+        "offsets": {
+          "positions": 602944,
+          "normals": 648016,
+          "indices": 659284
+        },
+        "centroid": [
+          2.6392,
+          -2.0007,
+          2.0605
+        ],
+        "boundingBox": {
+          "min": [
+            1.1619,
+            -3.3321,
+            -0.0909
+          ],
+          "max": [
+            3.6797,
+            -0.5085,
+            3.9919
+          ]
+        }
+      },
+      "right_putamen": {
+        "id": "right_putamen",
+        "name": "Right Putamen",
+        "labelIds": [
+          51
+        ],
+        "vertexCount": 3648,
+        "indexCount": 21876,
+        "triangleCount": 7292,
+        "indexType": "uint16",
+        "offsets": {
+          "positions": 704332,
+          "normals": 748108,
+          "indices": 759052
+        },
+        "centroid": [
+          -2.639,
+          -2.0076,
+          2.1156
+        ],
+        "boundingBox": {
+          "min": [
+            -3.6365,
+            -3.3292,
+            0.0165
+          ],
+          "max": [
+            -1.1611,
+            -0.4559,
+            3.9837
+          ]
+        }
+      },
+      "left_pallidum": {
+        "id": "left_pallidum",
+        "name": "Left Globus Pallidus",
+        "labelIds": [
+          13
+        ],
+        "vertexCount": 1326,
+        "indexCount": 7944,
+        "triangleCount": 2648,
+        "indexType": "uint16",
+        "offsets": {
+          "positions": 802804,
+          "normals": 818716,
+          "indices": 822696
+        },
+        "centroid": [
+          2.1096,
+          -2.0137,
+          1.589
+        ],
+        "boundingBox": {
+          "min": [
+            1.1815,
+            -2.6342,
+            0.3041
+          ],
+          "max": [
+            2.889,
+            -1.2117,
+            2.6889
+          ]
+        }
+      },
+      "right_pallidum": {
+        "id": "right_pallidum",
+        "name": "Right Globus Pallidus",
+        "labelIds": [
+          52
+        ],
+        "vertexCount": 1326,
+        "indexCount": 7944,
+        "triangleCount": 2648,
+        "indexType": "uint16",
+        "offsets": {
+          "positions": 838584,
+          "normals": 854496,
+          "indices": 858476
+        },
+        "centroid": [
+          -2.1766,
+          -1.9711,
+          1.6279
+        ],
+        "boundingBox": {
+          "min": [
+            -2.9292,
+            -2.5634,
+            0.3644
+          ],
+          "max": [
+            -1.3231,
+            -1.2257,
+            2.7902
+          ]
+        }
+      },
+      "left_accumbens": {
+        "id": "left_accumbens",
+        "name": "Left Nucleus Accumbens",
+        "labelIds": [
+          26
+        ],
+        "vertexCount": 796,
+        "indexCount": 4764,
+        "triangleCount": 1588,
+        "indexType": "uint16",
+        "offsets": {
+          "positions": 874364,
+          "normals": 883916,
+          "indices": 886304
+        },
+        "centroid": [
+          0.9747,
+          -2.6178,
+          3.2204
+        ],
+        "boundingBox": {
+          "min": [
+            0.474,
+            -3.2511,
+            2.3944
+          ],
+          "max": [
+            1.6388,
+            -2.0422,
+            4.0699
+          ]
+        }
+      },
+      "right_accumbens": {
+        "id": "right_accumbens",
+        "name": "Right Nucleus Accumbens",
+        "labelIds": [
+          58
+        ],
+        "vertexCount": 782,
+        "indexCount": 4680,
+        "triangleCount": 1560,
+        "indexType": "uint16",
+        "offsets": {
+          "positions": 895832,
+          "normals": 905216,
+          "indices": 907564
+        },
+        "centroid": [
+          -0.9629,
+          -2.6336,
+          3.1854
+        ],
+        "boundingBox": {
+          "min": [
+            -1.5399,
+            -3.3076,
+            2.2098
+          ],
+          "max": [
+            -0.4553,
+            -2.0631,
+            4.0921
+          ]
+        }
+      },
+      "left_cerebellum": {
+        "id": "left_cerebellum",
+        "name": "Left Cerebellar Hemisphere",
+        "labelIds": [
+          7,
+          8
+        ],
+        "vertexCount": 3808,
+        "indexCount": 22836,
+        "triangleCount": 7612,
+        "indexType": "uint16",
+        "offsets": {
+          "positions": 916924,
+          "normals": 962620,
+          "indices": 974044
+        },
+        "centroid": [
+          2.1325,
+          -5.4405,
+          -4.002
+        ],
+        "boundingBox": {
+          "min": [
+            -0.1549,
+            -8.122,
+            -7.1193
+          ],
+          "max": [
+            5.284,
+            -1.9453,
+            -0.637
+          ]
+        }
+      },
+      "right_cerebellum": {
+        "id": "right_cerebellum",
+        "name": "Right Cerebellar Hemisphere",
+        "labelIds": [
+          46,
+          47
+        ],
+        "vertexCount": 3852,
+        "indexCount": 23100,
+        "triangleCount": 7700,
+        "indexType": "uint16",
+        "offsets": {
+          "positions": 1019716,
+          "normals": 1065940,
+          "indices": 1077496
+        },
+        "centroid": [
+          -2.2279,
+          -5.403,
+          -4.0046
+        ],
+        "boundingBox": {
+          "min": [
+            -5.3623,
+            -8.2513,
+            -7.1995
+          ],
+          "max": [
+            0.055,
+            -2.0602,
+            -0.6425
+          ]
+        }
+      },
+      "brainstem": {
+        "id": "brainstem",
+        "name": "Brainstem",
+        "labelIds": [
+          16
+        ],
+        "vertexCount": 2148,
+        "indexCount": 12876,
+        "triangleCount": 4292,
+        "indexType": "uint16",
+        "offsets": {
+          "positions": 1123696,
+          "normals": 1149472,
+          "indices": 1155916
+        },
+        "centroid": [
+          -0.0583,
+          -4.9444,
+          -1.1697
+        ],
+        "boundingBox": {
+          "min": [
+            -1.8119,
+            -8.8034,
+            -2.7908
+          ],
+          "max": [
+            1.6751,
+            -1.7387,
+            0.7076
+          ]
+        }
+      },
+      "ventricles": {
+        "id": "ventricles",
+        "name": "Ventricular System (CSF)",
+        "labelIds": [
+          4,
+          5,
+          14,
+          15,
+          43,
+          44
+        ],
+        "vertexCount": 5806,
+        "indexCount": 34776,
+        "triangleCount": 11592,
+        "indexType": "uint16",
+        "offsets": {
+          "positions": 1181668,
+          "normals": 1251340,
+          "indices": 1268760
+        },
+        "centroid": [
+          0.0505,
+          -1.1433,
+          0.5213
+        ],
+        "boundingBox": {
+          "min": [
+            -3.9749,
+            -7.0216,
+            -4.2328
+          ],
+          "max": [
+            4.0539,
+            1.3153,
+            5.3087
+          ]
+        }
+      },
+      "corpus_callosum": {
+        "id": "corpus_callosum",
+        "name": "Corpus Callosum",
+        "labelIds": [
+          251,
+          252,
+          253,
+          254,
+          255
+        ],
+        "vertexCount": 3252,
+        "indexCount": 19500,
+        "triangleCount": 6500,
+        "indexType": "uint16",
+        "offsets": {
+          "positions": 1338312,
+          "normals": 1377336,
+          "indices": 1387092
+        },
+        "centroid": [
+          -0.0395,
+          -0.1339,
+          1.6531
+        ],
+        "boundingBox": {
+          "min": [
+            -0.3425,
+            -2.1308,
+            -2.3479
+          ],
+          "max": [
+            0.29,
+            1.1976,
+            5.4161
+          ]
+        }
+      }
+    }
+  },
+  "globalBoundingBox": {
+    "min": [
+      -6.9601,
+      -8.8034,
+      -8.3361
+    ],
+    "max": [
+      6.9059,
+      6.1418,
+      9.0847
+    ]
+  }
+}
